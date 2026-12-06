@@ -8,7 +8,7 @@ app = Flask(__name__)
 app.secret_key = "sabana_mug_store_secret_2024"
 
 # =========================================================
-# ⚙️ RAZORPAY CONFIG
+# ⚙️ RAZORPAY CONFIG (Yahan Apni Keys Daalein)
 # =========================================================
 RAZORPAY_KEY_ID = "rzp_test_U8JCIxfDCcwkw0"
 RAZORPAY_KEY_SECRET = "ePy6JR6aN299EU83Gqfh38JG"
@@ -44,10 +44,8 @@ def init_db():
         con.execute("""CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)""")
         con.execute("""CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT)""")
         
-        # Default Admin
         con.execute("INSERT OR IGNORE INTO admin(id, username, password) VALUES(1, 'admin', ?)", (generate_password_hash("admin123"),))
         
-        # Default Content Settings (Website ka saara text yahan hai)
         defaults = {
             "site_name": "SABANA MUG STORE",
             "hero_badge": "✦ PREMIUM COLLECTION ✦",
@@ -58,17 +56,14 @@ def init_db():
             "hero_image": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=1920&q=80",
             "products_title": "Bestselling Mugs",
             "products_subtitle": "OUR COLLECTION",
-            "about_title": "About Us",
-            "about_desc": "We craft premium quality mugs designed to make your everyday coffee moments special.",
+            "footer_text": "We craft premium quality mugs designed to make your everyday coffee moments special. Every mug tells a story.",
             "contact_email": "support@sabanamugstore.com",
             "contact_phone": "+91 98765 43210",
-            "contact_address": "Mumbai, India",
-            "footer_text": "We craft premium quality mugs designed to make your everyday coffee moments special. Every mug tells a story."
+            "contact_address": "Mumbai, India"
         }
         for k, v in defaults.items():
             con.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v))
             
-        # Default Products
         cur = con.execute("SELECT COUNT(*) c FROM products").fetchone()
         if cur["c"] == 0:
             con.execute("INSERT INTO products(name, price, description, image_url) VALUES(?, ?, ?, ?)", 
@@ -85,22 +80,7 @@ def home():
     products = con.execute("SELECT * FROM products WHERE enabled=1").fetchall()
     con.close()
     
-    # Saara content database se fetch karein
-    content = {
-        "site_name": get_setting("site_name"),
-        "hero_badge": get_setting("hero_badge"),
-        "hero_title": get_setting("hero_title"),
-        "hero_title_highlight": get_setting("hero_title_highlight"),
-        "hero_desc": get_setting("hero_desc"),
-        "hero_btn": get_setting("hero_btn"),
-        "hero_image": get_setting("hero_image"),
-        "products_title": get_setting("products_title"),
-        "products_subtitle": get_setting("products_subtitle"),
-        "footer_text": get_setting("footer_text"),
-        "contact_email": get_setting("contact_email"),
-        "contact_phone": get_setting("contact_phone"),
-        "contact_address": get_setting("contact_address"),
-    }
+    content = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
     return render_template('index.html', products=products, content=content, key_id=RAZORPAY_KEY_ID)
 
 @app.route('/create-order', methods=['POST'])
@@ -157,11 +137,7 @@ def admin_dashboard():
     products = con.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     con.close()
     
-    # Settings fetch karein edit karne ke liye
-    settings = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", 
-                                            "hero_desc", "hero_btn", "hero_image", "products_title", 
-                                            "products_subtitle", "footer_text", "contact_email", 
-                                            "contact_phone", "contact_address"]}
+    settings = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
     return render_template('admin.html', products=products, settings=settings)
 
 @app.route('/admin/product/add', methods=['POST'])
