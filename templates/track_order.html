@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Order - {{ site_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <nav class="bg-white shadow-sm border-b sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto px-4 py-4 flex justify-between items-center">
+            <a href="/" class="text-xl font-bold text-slate-900">☕ {{ site_name }}</a>
+            <a href="/" class="text-sm text-indigo-600 hover:underline">&larr; Back to Home</a>
+        </div>
+    </nav>
+
+    <div class="max-w-4xl mx-auto px-4 py-10">
+        <h1 class="text-3xl font-bold text-center mb-8">Track Your Order</h1>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8">
+            <form method="POST" action="/track-order/result" class="flex flex-col md:flex-row gap-4">
+                <input type="tel" name="phone" required maxlength="10" value="{{ phone or '' }}" placeholder="Enter your 10-digit Phone Number" class="flex-grow border border-slate-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="submit" class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-bold hover:bg-indigo-700 transition">Search Order</button>
+            </form>
+        </div>
+
+        {% if orders is not none %}
+            {% if orders %}
+                <div class="space-y-6">
+                    {% for o in orders %}
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-100 px-6 py-4 border-b flex justify-between items-center">
+                            <div>
+                                <p class="text-xs text-slate-500">Order ID: {{ o.order_id }}</p>
+                                <p class="font-bold text-lg">{{ o.product_details }}</p>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-xs font-bold 
+                                {% if o.status == 'pending' %}bg-yellow-100 text-yellow-700
+                                {% elif o.status == 'Shipped' %}bg-blue-100 text-blue-700
+                                {% elif o.status == 'Delivered' %}bg-green-100 text-green-700
+                                {% elif o.status == 'COD Pending' %}bg-orange-100 text-orange-700
+                                {% else %}bg-slate-100 text-slate-700{% endif %}">
+                                {{ o.status|upper }}
+                            </span>
+                        </div>
+                        <div class="p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div>
+                                <p class="text-sm text-slate-500 mb-1">Delivery Address:</p>
+                                <p class="font-medium text-sm">{{ o.customer_address }}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-sm text-slate-500 mb-1">Total Amount:</p>
+                                <p class="font-bold text-lg text-emerald-600">₹{{ o.amount }}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="px-6 pb-6">
+                            <div class="flex items-center justify-between relative mt-4">
+                                <div class="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-slate-200 z-0"></div>
+                                <div class="relative z-10 flex flex-col items-center">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs bg-green-500">✓</div>
+                                    <span class="text-[10px] mt-1 font-semibold text-slate-700">Placed</span>
+                                </div>
+                                <div class="relative z-10 flex flex-col items-center">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs {% if o.status in ['pending', 'Shipped', 'Delivered'] %}bg-green-500{% else %}bg-slate-300{% endif %}">{% if o.status in ['Shipped', 'Delivered'] %}✓{% else %}2{% endif %}</div>
+                                    <span class="text-[10px] mt-1 font-semibold text-slate-700">Processing</span>
+                                </div>
+                                <div class="relative z-10 flex flex-col items-center">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs {% if o.status in ['Shipped', 'Delivered'] %}bg-green-500{% else %}bg-slate-300{% endif %}">{% if o.status == 'Delivered' %}✓{% else %}3{% endif %}</div>
+                                    <span class="text-[10px] mt-1 font-semibold text-slate-700">Shipped</span>
+                                </div>
+                                <div class="relative z-10 flex flex-col items-center">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs {% if o.status == 'Delivered' %}bg-green-500{% else %}bg-slate-300{% endif %}">4</div>
+                                    <span class="text-[10px] mt-1 font-semibold text-slate-700">Delivered</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center text-slate-500 bg-white p-10 rounded-xl border border-slate-200">
+                    <p class="text-4xl mb-3">📦</p>
+                    <p>No orders found for this phone number.</p>
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+</body>
+</html>
