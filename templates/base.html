@@ -3,46 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}Sabana Mug Store{% endblock %}</title>
+  <title>{% block title %}{{ site.brand_name }} {{ site.brand_tagline }}{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-50 text-gray-800 flex flex-col min-h-screen">
 
   <!-- Top Announcement Bar -->
-  <div class="bg-amber-900 text-amber-100 text-xs sm:text-sm py-2 px-4 text-center">
-    Free shipping on orders above ₹999 | Fresh ceramic mugs crafted daily
+  <div class="bg-amber-900 text-amber-100 text-xs sm:text-sm py-2 px-4 text-center font-medium">
+    {{ site.announcement_text }}
   </div>
 
   <!-- Navbar -->
   <nav class="bg-white shadow-sm sticky top-0 z-50 border-b border-gray-100">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between items-center h-16">
-        <!-- Brand Logo -->
-        <a href="/" class="flex items-center space-x-2">
-          <span class="text-2xl font-extrabold tracking-wide text-amber-800">SABANA</span>
-          <span class="text-xs font-semibold uppercase tracking-widest text-gray-500">Mug Store</span>
-        </a>
+        <div class="flex items-center space-x-3">
+          <button type="button" onclick="toggleMobileMenu()" aria-label="Menu"
+            class="md:hidden p-2 rounded-lg text-gray-700 hover:bg-gray-100">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <a href="/" class="flex items-center space-x-2">
+            <span class="text-2xl font-extrabold tracking-wide text-amber-800">{{ site.brand_name }}</span>
+            <span class="text-xs font-semibold uppercase tracking-widest text-gray-500">{{ site.brand_tagline }}</span>
+          </a>
+        </div>
 
-        <!-- Desktop Links -->
-        <div class="hidden md:flex items-center space-x-8 text-sm font-medium">
+        <!-- Desktop Menu -->
+        <div class="hidden md:flex items-center space-x-6 text-sm font-medium">
           <a href="/" class="hover:text-amber-700 transition">Home</a>
-          <a href="/#products" class="hover:text-amber-700 transition">Mugs</a>
+          <a href="/#products" class="hover:text-amber-700 transition">Shop Mugs</a>
+          <a href="/#why-sabana" class="hover:text-amber-700 transition">Why Trust Us</a>
+          <a href="/#reviews" class="hover:text-amber-700 transition">Reviews</a>
+          <a href="/#faq" class="hover:text-amber-700 transition">FAQ</a>
           <a href="/track-order" class="hover:text-amber-700 transition">Track Order</a>
-          {% if current_user.is_authenticated and getattr(current_user, 'is_admin', False) %}
-            <a href="/admin" class="text-amber-700 font-semibold hover:underline">Admin</a>
+          {% if current_user.is_authenticated %}
+            {% if current_user.is_admin %}
+              <a href="/admin" class="text-amber-800 font-bold hover:underline">Admin Panel</a>
+            {% endif %}
+            <a href="/logout" class="text-gray-500 hover:text-red-600">Logout</a>
+          {% else %}
+            <a href="/login" class="hover:text-amber-700 transition">Login</a>
           {% endif %}
         </div>
 
-        <!-- Cart & Account -->
-        <div class="flex items-center space-x-4">
-          <a href="/cart" class="relative inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold transition">
+        <!-- Cart Button -->
+        <div class="flex items-center space-x-2">
+          <a href="/cart" class="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold transition">
             <span>Cart</span>
-            <span id="cart-count" class="ml-2 bg-amber-700 text-white text-xs rounded-full px-2 py-0.5">
-              {{ cart_count|default(0) }}
-            </span>
+            <span class="ml-2 bg-amber-700 text-white text-xs rounded-full px-2 py-0.5">{{ cart_count }}</span>
           </a>
         </div>
       </div>
+
+      <!-- Mobile Horizontal Section Bar -->
+      <div class="flex md:hidden items-center space-x-4 overflow-x-auto py-2 border-t border-gray-100 text-xs font-semibold text-gray-700 whitespace-nowrap">
+        <a href="/" class="hover:text-amber-700">Home</a>
+        <a href="/#products" class="hover:text-amber-700">All Mugs</a>
+        <a href="/#why-sabana" class="hover:text-amber-700">Why Trust Us</a>
+        <a href="/#reviews" class="hover:text-amber-700">Reviews (4.9★)</a>
+        <a href="/#faq" class="hover:text-amber-700">FAQ</a>
+        <a href="/track-order" class="hover:text-amber-700">Track Order</a>
+        {% if current_user.is_authenticated and current_user.is_admin %}
+          <a href="/admin" class="text-amber-800 underline">Admin</a>
+        {% else %}
+          <a href="/login" class="text-amber-800">Login</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown Drawer -->
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-gray-100 px-4 py-3 space-y-2 text-sm font-medium">
+      <a href="/" class="block py-1.5 hover:text-amber-700">Home</a>
+      <a href="/#products" class="block py-1.5 hover:text-amber-700">Shop Ceramic Mugs</a>
+      <a href="/#why-sabana" class="block py-1.5 hover:text-amber-700">Why Trust Sabana</a>
+      <a href="/#reviews" class="block py-1.5 hover:text-amber-700">Verified Customer Reviews</a>
+      <a href="/#faq" class="block py-1.5 hover:text-amber-700">Shipping & Return FAQ</a>
+      <a href="/track-order" class="block py-1.5 hover:text-amber-700">Track Your Order</a>
+      {% if current_user.is_authenticated %}
+        {% if current_user.is_admin %}
+          <a href="/admin" class="block py-1.5 text-amber-800 font-bold">Admin Dashboard</a>
+        {% endif %}
+        <a href="/logout" class="block py-1.5 text-red-600">Logout ({{ current_user.mobile }})</a>
+      {% else %}
+        <a href="/login" class="block py-1.5 text-amber-800 font-semibold">Mobile OTP Login</a>
+      {% endif %}
     </div>
   </nav>
 
@@ -59,36 +105,53 @@
     {% endif %}
   {% endwith %}
 
-  <!-- Main Content -->
+  <!-- Page Content -->
   <main class="flex-grow">
     {% block content %}{% endblock %}
   </main>
 
   <!-- Footer -->
   <footer class="bg-gray-900 text-gray-300 mt-16">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-3 gap-8 text-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8 text-sm">
       <div>
-        <h3 class="text-white font-bold text-base mb-2">Sabana Mug Store</h3>
-        <p class="text-gray-400">Elevate your daily coffee &amp; tea ritual with handcrafted mugs.</p>
+        <h3 class="text-white font-bold text-lg mb-2">{{ site.brand_name }} {{ site.brand_tagline }}</h3>
+        <p class="text-gray-400">{{ site.footer_about }}</p>
       </div>
       <div>
-        <h4 class="text-white font-semibold mb-2">Quick Links</h4>
-        <ul class="space-y-1 text-gray-400">
+        <h4 class="text-white font-semibold mb-2">Explore</h4>
+        <ul class="space-y-1.5 text-gray-400">
           <li><a href="/" class="hover:text-white">Home</a></li>
-          <li><a href="/cart" class="hover:text-white">Shopping Cart</a></li>
-          <li><a href="/track-order" class="hover:text-white">Track Order</a></li>
+          <li><a href="/#products" class="hover:text-white">All Mugs</a></li>
+          <li><a href="/#why-sabana" class="hover:text-white">Quality Promise</a></li>
+          <li><a href="/#reviews" class="hover:text-white">Customer Reviews</a></li>
         </ul>
       </div>
       <div>
-        <h4 class="text-white font-semibold mb-2">Support</h4>
-        <p class="text-gray-400">Need help with an order? Reach out via Track Order or support.</p>
+        <h4 class="text-white font-semibold mb-2">Customer Care</h4>
+        <ul class="space-y-1.5 text-gray-400">
+          <li><a href="/track-order" class="hover:text-white">Track Order</a></li>
+          <li><a href="/cart" class="hover:text-white">Your Cart</a></li>
+          <li><a href="/login" class="hover:text-white">Account / Login</a></li>
+          <li><a href="/#faq" class="hover:text-white">Breakage Replacement</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="text-white font-semibold mb-2">Verified Support</h4>
+        <p class="text-gray-400">Support: {{ site.support_phone }}</p>
+        <p class="text-gray-400 mt-1">100% Secure Checkout &amp; COD Available</p>
       </div>
     </div>
     <div class="border-t border-gray-800 text-center py-4 text-xs text-gray-500">
-      © 2026 Sabana Mug Store. All Rights Reserved.
+      © 2026 {{ site.brand_name }} {{ site.brand_tagline }}. All Rights Reserved.
     </div>
   </footer>
 
+  <script>
+    function toggleMobileMenu() {
+      const m = document.getElementById('mobile-menu');
+      if (m) m.classList.toggle('hidden');
+    }
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
