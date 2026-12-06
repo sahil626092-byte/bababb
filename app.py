@@ -497,3 +497,187 @@ def remove_from_cart(pid):
     session['cart'] = cart
     flash("Item removed from cart.", "success")
     return redirect(url_for('cart'))
+    # =========================================================
+# 💳 8. CHECKOUT & ORDER PROCESSING ROUTES
+# =========================================================
+@app.route('/checkout')
+def checkout():
+    """Checkout page render karta hai"""
+    cart_data = session.get('cart', {})
+    if not cart_data: 
+        flash("Your cart is empty.", "warning")
+        return redirect(url_for('cart'))
+        
+    items = []
+    total = 0
+    con = get_db()
+    
+    if con:
+        try:
+            for pid_str, qty in cart_data.items():
+                p = con.execute("SELECT * FROM products WHERE id=?", (int(pid_str),)).fetchone()
+                if p:
+                    items.append({"product": p, "qty": qty, "subtotal": p['price'] * qty})
+                    total += p['price'] * qty
+        except Exception as e:
+            print(f"Checkout Error: {e}")
+            flash("Error loading cart.", "danger")
+            return redirect(url_for('cart'))
+        finally:
+            close_db(con)
+            
+    # Pre-fill user details if logged in
+    user_details = {
+        "name": session.get('user_name', ''),
+        "email": session.get('user_email', ''),
+        "phone": session.get('user_phone', '')
+    }
+            
+    return render_template(
+        'checkout.html', 
+        items=items, 
+        total=total, 
+        key_id=RAZORPAY_KEY_ID, 
+        site_name=get_setting("site_name"), 
+        contact_email=get_setting("contact_email"),
+        user_details=user_details
+    )
+
+@app.route('/process-order', methods=['POST'])
+def process_order():
+    """Order ko database me save karta hai aur Razorpay order banata hai"""
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Invalid request"}), 400
+        
+    # Strict Server-Side Validation
+    name = data.get('name', '').strip()
+    phone = data.get('phone', '').strip()
+    email = data.get('email', '').strip()
+    address = data.get('address', '').strip()
+    payment_method = data.get('payment_method', 'Razorpay')
+    
+    if not name or not phone or not email or not address:
+        return jsonify({"error": "All fields are required"}), 400
+        
+    if len(phone) != 10 or not phone.isdigit():
+        return jsonify({"error": "Phone number must be exactly 10 digits"}), 400
+        
+    if '@' not in email or '.' not in email:
+        return jsonify({"error": "Invalid email format"}), 400
+
+    cart_data = session.get('cart', {})
+    if not cart_data:
+        return jsonify({"error": "Cart is empty"}), 400
+
+    con = get_db()
+    if not con:
+        return jsonify({"error": "Database error"}), 500
+
+    try:
+        # 1. Calculate Total and Details
+        product_names = []
+        total = 0
+        for pid_str, qty in cart_data.items():
+            p = con.execute("SELECT * FROM products WHERE id=?", (int(pid_str),)).fetchone()
+            if p:
+                product_names.append(f"{p['name']} x{qty}")
+                total += p['price'] * qty
+                
+        details = ", ".join(product_names)
+        user_id = session.get('user_id') # None if guest
+        
+        # 2. Generate Internal Order ID
+        internal_order_id = f"ORD_{int(datetime.now().timestamp())}"
+        
+        # 3. Handle COD vs Razorpay
+        if payment_method == 'COD':
+            # Save COD Order directly
+            con.execute("""
+                INSERT INTO orders (order_id, user_id, customer_name, customer_phone, customer_address, total_amount, status, created_at) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (internal_order_id, user_id, name, phone, address, total, 'COD Pending', datetime.now().isoformat()))
+            
+            # Save Order Items
+            for pid_str, qty in cart_data.items():
+                p = con.execute("SELECT * FROM products WHERE id=?", (int(pid_str),)).fetchone()
+                if p:
+                    con.execute("""
+                        INSERT INTO order_items (order_id, product_id, product_name, quantity, price) 
+                        VALUES (?, ?, ?, ?, ?)
+                    """, (internal_order_id, p['id'], p['name'], qty, p['price']))
+                    
+            con.commit()
+            session['cart'] = {} # Clear cart
+            
+            return jsonify({"success": True, "redirect_url": url_for('success', order_id=internal_order_id, method='cod')})
+            
+        else:
+            # Create Razorpay Order
+            razorpay_order = client.order.create({
+                "amount": int(total * 100), # Amount in paise
+                "currency": "INR", 
+                "receipt": internal_order_id, 
+                "notes": {"phone": phone, "email": email}
+            })
+            
+            # Save Order with 'Pending' status
+            con.execute("""
+                INSERT INTO orders (order_id, user_id, customer_name, customer_phone, customer_address, total_amount, status, created_at) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (internal_order_id, user_id, name, phone, address, total, 'Pending', datetime.now().isoformat()))
+            
+            # Save Order Items
+            for pid_str, qty in cart_data.items():
+                p = con.execute("SELECT * FROM products WHERE id=?", (int(pid_str),)).fetchone()
+                if p:
+                    con.execute("""
+                        INSERT INTO order_items (order_id, product_id, product_name, quantity, price) 
+                        VALUES (?, ?, ?, ?, ?)
+                    """, (internal_order_id, p['id'], p['name'], qty, p['price']))
+            
+            # Store Razorpay ID for verification
+            con.execute("UPDATE orders SET order_id=? WHERE order_id=?", (razorpay_order['id'], internal_order_id))
+            con.commit()
+            
+            return jsonify({
+                "order_id": razorpay_order["id"], 
+                "amount": total, 
+                "internal_id": internal_order_id
+            })
+
+    except Exception as e:
+        print(f"Order Processing Error: {e}")
+        con.rollback()
+        return jsonify({"error": "Failed to process order. Please try again."}), 500
+    finally:
+        close_db(con)
+
+# =========================================================
+# 🎉 9. SUCCESS PAGE ROUTE
+# =========================================================
+@app.route('/success')
+def success():
+    """Payment successful hone ke baad dikhne wala page"""
+    order_id = request.args.get('order_id', '')
+    method = request.args.get('method', 'razorpay')
+    
+    # Clear cart upon success
+    session['cart'] = {}
+    
+    order_details = None
+    if order_id:
+        con = get_db()
+        if con:
+            try:
+                order_details = con.execute("SELECT * FROM orders WHERE order_id=?", (order_id,)).fetchone()
+            except:
+                pass
+            finally:
+                close_db(con)
+
+    return render_template('success.html', 
+                           site_name=get_setting("site_name"), 
+                           order_id=order_id,
+                           method=method,
+                           order=order_details)
