@@ -681,3 +681,204 @@ def success():
                            order_id=order_id,
                            method=method,
                            order=order_details)
+    
+# =========================================================
+# 🚚 10. ORDER TRACKING SYSTEM
+# =========================================================
+@app.route('/track-order', methods=['GET', 'POST'])
+def track_order():
+    orders = None
+    phone = ''
+    
+    if request.method == 'POST':
+        phone = request.form.get('phone', '').strip()
+        
+        if len(phone) == 10 and phone.isdigit():
+            con = get_db()
+            if con:
+                try:
+                    # Fetch all orders for this phone number
+                    orders = con.execute("SELECT * FROM orders WHERE customer_phone=? ORDER BY id DESC", (phone,)).fetchall()
+                except Exception as e:
+                    print(f"Track Error: {e}")
+                finally:
+                    close_db(con)
+        else:
+            flash("Please enter a valid 10-digit phone number.", "warning")
+            
+    return render_template('track_order.html', orders=orders, phone=phone, site_name=get_setting("site_name"))
+
+# =========================================================
+# ⭐ 11. REVIEWS & RATINGS SYSTEM
+# =========================================================
+@app.route('/product/<int:pid>/review', methods=['POST'])
+def add_review(pid):
+    if 'user_id' not in session:
+        flash("Please login to submit a review.", "warning")
+        return redirect(url_for('login'))
+        
+    rating = request.form.get('rating')
+    comment = request.form.get('comment', '').strip()
+    
+    if not rating or not comment:
+        flash("Please provide both rating and comment.", "danger")
+        return redirect(url_for('product_detail', pid=pid))
+        
+    con = get_db()
+    if con:
+        try:
+            # Check if user bought this product (Optional but good for trust)
+            # For now, allowing all logged-in users to review
+            
+            # Check if user already reviewed
+            existing = con.execute("SELECT id FROM reviews WHERE product_id=? AND user_id=?", (pid, session['user_id'])).fetchone()
+            if existing:
+                flash("You have already reviewed this product.", "warning")
+            else:
+                con.execute("INSERT INTO reviews (product_id, user_id, user_name, rating, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                            (pid, session['user_id'], session['user_name'], int(rating), comment, datetime.now().isoformat()))
+                con.commit()
+                flash("Thank you for your review!", "success")
+        except Exception as e:
+            print(f"Review Error: {e}")
+            flash("Could not submit review.", "danger")
+        finally:
+            close_db(con)
+            
+    return redirect(url_for('product_detail', pid=pid))
+
+# =========================================================
+# 👑 12. ADMIN DASHBOARD & MANAGEMENT
+# =========================================================
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        
+        con = get_db()
+        if con:
+            try:
+                admin = con.execute("SELECT * FROM admin WHERE username=?", (username,)).fetchone()
+                if admin and check_password_hash(admin['password'], password):
+                    session['admin_logged_in'] = True
+                    session['admin_name'] = admin['username']
+                    flash("Welcome to Admin Dashboard.", "success")
+                    return redirect(url_for('admin_dashboard'))
+                else:
+                    flash("Invalid admin credentials.", "danger")
+            finally:
+                close_db(con)
+                
+    return render_template('admin_login.html', site_name=get_setting("site_name"))
+
+@app.route('/admin/logout')
+def admin_logout():
+    session.pop('admin_logged_in', None)
+    session.pop('admin_name', None)
+    return redirect(url_for('admin_login'))
+
+@app.route('/admin')
+def admin_dashboard():
+    if not session.get('admin_logged_in'): 
+        return redirect(url_for('admin_login'))
+        
+    con = get_db()
+    products, orders, users, stats = [], [], [], {}
+    
+    if con:
+        try:
+            products = con.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+            orders = con.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+            users = con.execute("SELECT * FROM users ORDER BY id DESC").fetchall()
+            
+            # Dashboard Stats
+            total_orders = con.execute("SELECT COUNT(*) c FROM orders").fetchone()['c']
+            total_revenue = con.execute("SELECT COALESCE(SUM(total_amount), 0) s FROM orders WHERE status != 'Cancelled'").fetchone()['s']
+            total_users = con.execute("SELECT COUNT(*) c FROM users").fetchone()['c']
+            
+            stats = {
+                'total_orders': total_orders,
+                'total_revenue': round(total_revenue, 2),
+                'total_users': total_users
+            }
+        except Exception as e:
+            print(f"Admin Dashboard Error: {e}")
+        finally:
+            close_db(con)
+            
+    settings = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
+    
+    return render_template('admin.html', products=products, orders=orders, users=users, stats=stats, settings=settings)
+
+# --- ADMIN PRODUCT MANAGEMENT ---
+@app.route('/admin/product/add', methods=['POST'])
+def admin_add_product():
+    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
+    
+    name = request.form.get('name')
+    price = float(request.form.get('price', 0))
+    description = request.form.get('description')
+    image_url = request.form.get('image_url')
+    category = request.form.get('category', 'General')
+    
+    con = get_db()
+    if con:
+        try:
+            con.execute("INSERT INTO products (name, price, description, image_url, category, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (name, price, description, image_url, category, datetime.now().isoformat()))
+            con.commit()
+            flash("Product added successfully!", "success")
+        except Exception as e:
+            flash("Error adding product.", "danger")
+        finally:
+            close_db(con)
+            
+    return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/product/delete/<int:pid>')
+def admin_delete_product(pid):
+    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
+    
+    con = get_db()
+    if con:
+        try:
+            con.execute("DELETE FROM products WHERE id=?", (pid,))
+            con.commit()
+            flash("Product deleted.", "success")
+        except Exception as e:
+            flash("Error deleting product.", "danger")
+        finally:
+            close_db(con)
+            
+    return redirect(url_for('admin_dashboard'))
+
+# --- ADMIN ORDER MANAGEMENT ---
+@app.route('/admin/order/update/<string:order_id>', methods=['POST'])
+def admin_update_order(order_id):
+    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
+    
+    new_status = request.form.get('status')
+    con = get_db()
+    if con:
+        try:
+            con.execute("UPDATE orders SET status=? WHERE order_id=?", (new_status, order_id))
+            con.commit()
+            flash(f"Order {order_id} marked as {new_status}.", "success")
+        except Exception as e:
+            flash("Error updating order status.", "danger")
+        finally:
+            close_db(con)
+            
+    return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/settings/update', methods=['POST'])
+def admin_update_settings():
+    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
+    
+    for key in request.form.keys():
+        if key in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]:
+            set_setting(key, request.form.get(key))
+            
+    flash("Website Content Updated Successfully!", "success")
+    return redirect(url_for('admin_dashboard'))
