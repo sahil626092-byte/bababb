@@ -1,145 +1,477 @@
 import os
-import random
-import string
-from flask import Flask, render_template, request, redirect, url_for, flash, session
-from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-from models import db, User, Product, Order, SiteSetting
+import uuid
+from flask import Flask, request, redirect, url_for, render_template_string, session, jsonify
+import razorpay
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "sabana-mug-store-secret-2026")
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///sabana_store_v2.db")
-app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.secret_key = os.environ.get("SECRET_KEY", "sabana-mug-store-key-2026")
 
-ADMIN_MOBILE = os.environ.get("ADMIN_MOBILE", "9999999999")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+# Owner mode unlock secret
+OWNER_SECRET_KEY = os.environ.get("OWNER_KEY", "sabana2026")
 
-db.init_app(app)
-login_manager = LoginManager(app)
-login_manager.login_view = "login"
+# Razorpay keys (आप चाहें तो Environment Variables में डालें या नीचे सीधे रखें)
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "rzp_test_YourKeyIdHere")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "YourKeySecretHere")
 
-DEFAULT_SETTINGS = {
-    "announcement_text": "Free shipping on orders above ₹999 • 100% Breakage-Safe Packaging • Easy Replacement",
-    "brand_name": "SABANA",
-    "brand_tagline": "MUG STORE",
-    "hero_badge": "SABANA ORIGINALS",
-    "hero_title": "Elevate Your Daily Coffee Ritual",
-    "hero_subtitle": "Handcrafted ceramic mugs built for warmth, style, and everyday comfort.",
-    "hero_image": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=1400&q=80",
-    "hero_cta": "Shop Mugs",
-    "slide2_title": "Artisan Glazes & Bold Designs",
-    "slide2_subtitle": "Limited batch stoneware and matte finishes crafted for coffee & tea lovers.",
-    "slide2_image": "https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=1400&q=80",
-    "products_heading": "Featured Coffee & Tea Mugs",
-    "products_subheading": "Choose quantity and order directly with instant confirmation.",
-    "trust_heading": "Why 10,000+ Coffee Lovers Trust Sabana",
-    "trust_card1_title": "High-Fired Ceramic Strength",
-    "trust_card1_desc": "Every mug is kiln-fired at 1250°C so your coffee stays hot longer without cracking or staining.",
-    "trust_card2_title": "3-Layer Foam Drop Protection",
-    "trust_card2_desc": "Shipped in custom shock-proof boxes. Free replacement within 48 hours if damaged.",
-    "trust_card3_title": "Real-Time Order Tracking",
-    "trust_card3_desc": "Track your parcel anytime using your Order ID or mobile number with full transparency.",
-    "footer_about": "Elevate your daily coffee & tea ritual with handcrafted, food-safe ceramic mugs.",
-    "support_phone": "+91 98765 43210",
-    "support_email": "support@sanamugstore.store",
-    "whatsapp_number": "919876543210",
-}
+# In-memory store (Railway restart होने पर डिफ़ॉल्ट मग्स लोड होंगे; चाहें तो और ऐड करें)
+PRODUCTS = [
+    {
+        "id": "mug-1",
+        "name": "Royal Amber Ceramic Coffee Mug",
+        "price": 499,
+        "image": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=900&q=80",
+        "description": "High-fired glossy ceramic mug with comfortable grip for daily tea & coffee."
+    },
+    {
+        "id": "mug-2",
+        "name": "Matte Black Morning Brew Mug",
+        "price": 549,
+        "image": "https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=900&q=80",
+        "description": "Minimalist matte finish mug, microwave safe and packed in breakage-safe box."
+    }
+]
+
+ORDERS = []
 
 
-@login_manager.user_loader
-def load_user(user_id):
-    try:
-        return db.session.get(User, int(user_id))
-    except Exception:
-        return None
-
-
-def get_settings():
-    settings = dict(DEFAULT_SETTINGS)
-    try:
-        for row in SiteSetting.query.all():
-            settings[row.key] = row.value
-    except Exception:
-        pass
-    return settings
+def is_owner():
+    return bool(session.get("is_owner"))
 
 
 def get_cart():
     return session.get("cart", {})
 
 
-@app.context_processor
-def inject_globals():
-    cart = get_cart()
-    cart_count = sum(int(qty) for qty in cart.values())
-    return {
-        "site": get_settings(),
-        "cart_count": cart_count,
-    }
-
-
-def seed_initial_data():
-    db.create_all()
-    for k, v in DEFAULT_SETTINGS.items():
-        if not SiteSetting.query.filter_by(key=k).first():
-            db.session.add(SiteSetting(key=k, value=v))
-
-    admin = User.query.filter_by(mobile=ADMIN_MOBILE).first()
-    if not admin:
-        db.session.add(User(mobile=ADMIN_MOBILE, name="Store Admin", is_admin=True))
-    elif not admin.is_admin:
-        admin.is_admin = True
-
-    db.session.commit()
-
-
-with app.app_context():
-    seed_initial_data()
-
-
-@app.route("/")
-def index():
-    products = Product.query.order_by(Product.id.desc()).all()
-    return render_template("index.html", products=products)
-
-
-@app.route("/add-to-cart/<int:product_id>", methods=["POST"])
-def add_to_cart(product_id):
-    product = db.get_or_404(Product, product_id)
-    qty = max(1, int(request.form.get("quantity", 1)))
-    action = request.form.get("action", "cart")
-
-    cart = get_cart()
-    pid = str(product.id)
-    cart[pid] = int(cart.get(pid, 0)) + qty
+def save_cart(cart):
     session["cart"] = cart
     session.modified = True
 
-    if action == "buy_now":
-        return redirect(url_for("checkout"))
 
-    flash(f"{product.name} added to your cart!", "success")
-    return redirect(url_for("index") + "#products")
+def get_product(pid):
+    for p in PRODUCTS:
+        if p["id"] == pid:
+            return p
+    return None
 
 
-@app.route("/cart")
-def cart():
-    raw_cart = get_cart()
+def calc_cart_summary():
+    cart = get_cart()
     items = []
     subtotal = 0
-    for pid, qty in raw_cart.items():
-        product = db.session.get(Product, int(pid))
-        if product:
-            line_total = product.price * int(qty)
+    for pid, qty in cart.items():
+        p = get_product(pid)
+        if p and int(qty) > 0:
+            q = int(qty)
+            line_total = p["price"] * q
             subtotal += line_total
-            items.append({"product": product, "qty": int(qty), "line_total": line_total})
-    shipping = 0 if (subtotal >= 999 or subtotal == 0) else 79
-    return render_template("cart.html", items=items, subtotal=subtotal, shipping=shipping, total=subtotal + shipping)
+            items.append({
+                "product": p,
+                "qty": q,
+                "line_total": line_total
+            })
+    shipping = 0 if (subtotal == 0 or subtotal >= 999) else 79
+    total = subtotal + shipping
+    count = sum(i["qty"] for i in items)
+    return items, subtotal, shipping, total, count
 
 
-@app.route("/cart/update/<int:product_id>", methods=["POST"])
-def update_cart(product_id):
+HTML_TEMPLATE = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sabana Mug Store</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body class="bg-stone-50 text-stone-900 min-h-screen flex flex-col">
+
+  <!-- Top Announcement -->
+  <div class="bg-stone-900 text-amber-200 text-xs text-center py-2 px-3">
+    Free shipping above ₹999 • 100% Breakage-Safe Packaging • Instant Razorpay Checkout
+  </div>
+
+  <!-- Navbar -->
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <a href="/" class="flex items-baseline gap-2">
+        <span class="text-xl font-black tracking-tight text-stone-900">SABANA</span>
+        <span class="text-xs font-semibold uppercase tracking-widest text-amber-700">Mug Store</span>
+      </a>
+
+      <div class="flex items-center gap-3">
+        {% if owner %}
+          <span class="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full">
+            Owner Edit Mode ON
+          </span>
+          <a href="/owner/logout" class="text-xs font-semibold text-stone-600 hover:text-stone-900 underline">
+            Exit Owner
+          </a>
+        {% endif %}
+
+        <a href="#cart-section" class="bg-amber-700 hover:bg-amber-800 text-white text-sm font-bold px-4 py-2 rounded-xl transition">
+          Cart ({{ cart_count }}) • ₹{{ cart_total }}
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Flash Message -->
+  {% if msg %}
+    <div class="max-w-6xl mx-auto w-full px-4 mt-4">
+      <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm font-medium px-4 py-3 rounded-xl flex justify-between items-center">
+        <span>{{ msg }}</span>
+        <a href="/" class="text-xs underline ml-4">Dismiss</a>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Hero Section -->
+  <section class="max-w-6xl mx-auto w-full px-4 pt-8 pb-6">
+    <div class="bg-stone-900 text-white rounded-3xl p-6 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
+      <div class="space-y-3 max-w-xl">
+        <span class="inline-block text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 px-3 py-1 rounded-full">
+          Handcrafted Ceramic Collection
+        </span>
+        <h1 class="text-3xl sm:text-4xl font-black leading-tight">
+          Sabana Mug Store
+        </h1>
+        <p class="text-stone-300 text-sm sm:text-base">
+          Quality mugs for your morning chai and coffee. Order directly with secure Razorpay payment.
+        </p>
+        <div class="pt-2">
+          <a href="#products-section" class="inline-block bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm px-6 py-3 rounded-xl transition">
+            Browse Mugs
+          </a>
+        </div>
+      </div>
+      <img src="https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=800&q=80"
+           alt="Sabana Mugs"
+           class="w-full md:w-72 h-48 object-cover rounded-2xl border border-stone-700" />
+    </div>
+  </section>
+
+  <!-- OWNER ONLY: Add New Product Directly On Website -->
+  {% if owner %}
+  <section class="max-w-6xl mx-auto w-full px-4 py-4">
+    <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-amber-950">+ Add New Product (Visible Only to You)</h2>
+      </div>
+      <form method="POST" action="/product/add" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <input type="text" name="name" required placeholder="Mug Name"
+               class="bg-white border border-amber-300 rounded-xl px-3.5 py-2 text-sm" />
+        <input type="number" name="price" min="1" required placeholder="Price (₹)"
+               class="bg-white border border-amber-300 rounded-xl px-3.5 py-2 text-sm" />
+        <input type="url" name="image" required placeholder="Image URL (https://...)"
+               class="bg-white border border-amber-300 rounded-xl px-3.5 py-2 text-sm" />
+        <input type="text" name="description" required placeholder="Short Description"
+               class="bg-white border border-amber-300 rounded-xl px-3.5 py-2 text-sm" />
+        <button type="submit" class="bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm rounded-xl px-4 py-2">
+          Add Product
+        </button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Products Grid -->
+  <section id="products-section" class="max-w-6xl mx-auto w-full px-4 py-6">
+    <h2 class="text-2xl font-extrabold text-stone-900 mb-5">Our Mugs</h2>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {% for p in products %}
+      <div class="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between">
+        <div>
+          <img src="{{ p.image }}" alt="{{ p.name }}" class="w-full h-52 object-cover bg-stone-100" />
+          <div class="p-4 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-lg text-stone-900 leading-snug">{{ p.name }}</h3>
+              <span class="font-extrabold text-lg text-amber-800 whitespace-nowrap">₹{{ p.price }}</span>
+            </div>
+            <p class="text-sm text-stone-600">{{ p.description }}</p>
+          </div>
+        </div>
+
+        <div class="p-4 pt-0 space-y-3">
+          <form method="POST" action="/cart/add/{{ p.id }}" class="flex gap-2">
+            <button type="submit" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm py-2.5 rounded-xl transition">
+              Add to Cart
+            </button>
+          </form>
+
+          <!-- OWNER ONLY: Edit & Delete Right Below Each Product -->
+          {% if owner %}
+          <div class="pt-3 border-t border-stone-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <button type="button" onclick="toggleEdit('{{ p.id }}')"
+                      class="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg">
+                Edit Product
+              </button>
+              <form method="POST" action="/product/delete/{{ p.id }}" onsubmit="return confirm('Delete this mug?');">
+                <button type="submit" class="text-xs font-bold bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg">
+                  Delete
+                </button>
+              </form>
+            </div>
+
+            <form id="edit-form-{{ p.id }}" method="POST" action="/product/edit/{{ p.id }}"
+                  class="hidden bg-stone-50 border border-stone-200 rounded-xl p-3 space-y-2 mt-2">
+              <input type="text" name="name" value="{{ p.name }}" required
+                     class="w-full bg-white border rounded-lg px-2.5 py-1.5 text-xs" placeholder="Name" />
+              <input type="number" name="price" value="{{ p.price }}" min="1" required
+                     class="w-full bg-white border rounded-lg px-2.5 py-1.5 text-xs" placeholder="Price" />
+              <input type="url" name="image" value="{{ p.image }}" required
+                     class="w-full bg-white border rounded-lg px-2.5 py-1.5 text-xs" placeholder="Image URL" />
+              <textarea name="description" rows="2" required
+                        class="w-full bg-white border rounded-lg px-2.5 py-1.5 text-xs" placeholder="Description">{{ p.description }}</textarea>
+              <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs py-2 rounded-lg">
+                Save Changes
+              </button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Cart & Razorpay Checkout Section -->
+  <section id="cart-section" class="max-w-6xl mx-auto w-full px-4 py-8">
+    <div class="bg-white border border-stone-200 rounded-3xl p-6 shadow-sm">
+      <h2 class="text-2xl font-extrabold text-stone-900 mb-4">Your Cart &amp; Razorpay Payment</h2>
+
+      {% if cart_items %}
+        <div class="divide-y divide-stone-100 mb-6">
+          {% for item in cart_items %}
+          <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-stone-900">{{ item.product.name }}</div>
+              <div class="text-xs text-stone-500">₹{{ item.product.price }} each</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <form method="POST" action="/cart/update/{{ item.product.id }}">
+                <input type="hidden" name="op" value="dec" />
+                <button class="w-7 h-7 rounded-lg border font-bold">-</button>
+              </form>
+              <span class="text-sm font-bold px-2">{{ item.qty }}</span>
+              <form method="POST" action="/cart/update/{{ item.product.id }}">
+                <input type="hidden" name="op" value="inc" />
+                <button class="w-7 h-7 rounded-lg border font-bold">+</button>
+              </form>
+              <span class="font-bold text-sm ml-3">₹{{ item.line_total }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="bg-stone-50 rounded-2xl p-4 mb-6 space-y-1.5 text-sm">
+          <div class="flex justify-between"><span>Subtotal</span><span>₹{{ subtotal }}</span></div>
+          <div class="flex justify-between"><span>Shipping</span><span>{% if shipping == 0 %}FREE{% else %}₹{{ shipping }}{% endif %}</span></div>
+          <div class="flex justify-between text-base font-extrabold text-stone-900 pt-2 border-t">
+            <span>Total Payable</span><span>₹{{ cart_total }}</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          <input id="cust_name" type="text" placeholder="Your Full Name" required
+                 class="border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm" />
+          <input id="cust_phone" type="tel" placeholder="10-digit Mobile Number" required
+                 class="border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm" />
+          <input id="cust_address" type="text" placeholder="Delivery Address &amp; Pincode" required
+                 class="border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <button id="rzp-pay-btn" type="button" onclick="startRazorpayPayment()"
+                class="w-full sm:w-auto bg-amber-700 hover:bg-amber-800 text-white font-extrabold text-sm px-8 py-3.5 rounded-xl transition">
+          Pay ₹{{ cart_total }} with Razorpay
+        </button>
+      {% else %}
+        <p class="text-stone-500 text-sm">Your cart is empty. Add a mug above to proceed to Razorpay payment.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Recent Orders Confirmation -->
+  {% if orders %}
+  <section class="max-w-6xl mx-auto w-full px-4 pb-10">
+    <div class="bg-white border border-stone-200 rounded-2xl p-5">
+      <h3 class="font-extrabold text-base text-stone-900 mb-3">Recent Paid Orders</h3>
+      <div class="space-y-2 text-sm">
+        {% for o in orders %}
+        <div class="flex flex-wrap justify-between gap-2 bg-stone-50 p-3 rounded-xl">
+          <span><strong>{{ o.name }}</strong> ({{ o.phone }}) — {{ o.items }}</span>
+          <span class="font-bold text-emerald-700">₹{{ o.amount }} • Paid ({{ o.payment_id }})</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <footer class="bg-stone-900 text-stone-400 text-xs py-6 px-4 mt-auto text-center">
+    Sabana Mug Store • All rights reserved
+  </footer>
+
+  <script>
+    function toggleEdit(id) {
+      const el = document.getElementById("edit-form-" + id);
+      if (el) el.classList.toggle("hidden");
+    }
+
+    async function startRazorpayPayment() {
+      const name = document.getElementById("cust_name").value.trim();
+      const phone = document.getElementById("cust_phone").value.trim();
+      const address = document.getElementById("cust_address").value.trim();
+
+      if (!name || !phone || !address) {
+        alert("Please fill Name, Mobile Number, and Delivery Address first.");
+        return;
+      }
+
+      const res = await fetch("/create-razorpay-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, phone, address })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.order_id) {
+        alert(data.error || "Could not start Razorpay payment. Check Razorpay Key ID & Secret.");
+        return;
+      }
+
+      const options = {
+        key: data.key_id,
+        amount: data.amount,
+        currency: "INR",
+        name: "Sabana Mug Store",
+        description: "Ceramic Mug Order",
+        order_id: data.order_id,
+        prefill: { name, contact: phone },
+        theme: { color: "#b45309" },
+        handler: async function (response) {
+          const verifyRes = await fetch("/verify-razorpay-payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              name,
+              phone,
+              address
+            })
+          });
+          const verifyData = await verifyRes.json();
+          if (verifyRes.ok && verifyData.ok) {
+            window.location.href = "/?msg=" + encodeURIComponent("Payment successful! Payment ID: " + response.razorpay_payment_id);
+          } else {
+            alert("Payment verification failed.");
+          }
+        }
+      };
+
+      const rzp = new Razorpay(options);
+      rzp.on("payment.failed", function (resp) {
+        alert("Payment failed: " + (resp.error && resp.error.description ? resp.error.description : "Try again"));
+      });
+      rzp.open();
+    }
+  </script>
+</body>
+</html>
+"""
+
+
+@app.route("/")
+def home():
+    # URL में ?owner=sabana2026 खोलने पर सीधे Owner Edit Mode ऑन हो जाएगा
+    owner_param = request.args.get("owner")
+    if owner_param and owner_param == OWNER_SECRET_KEY:
+        session["is_owner"] = True
+        return redirect(url_for("home"))
+
+    items, subtotal, shipping, total, count = calc_cart_summary()
+    return render_template_string(
+        HTML_TEMPLATE,
+        products=PRODUCTS,
+        owner=is_owner(),
+        cart_items=items,
+        subtotal=subtotal,
+        shipping=shipping,
+        cart_total=total,
+        cart_count=count,
+        orders=list(reversed(ORDERS[-10:])),
+        msg=request.args.get("msg", "")
+    )
+
+
+@app.route("/owner/logout")
+def owner_logout():
+    session.pop("is_owner", None)
+    return redirect(url_for("home"))
+
+
+@app.route("/product/add", methods=["POST"])
+def add_product():
+    if not is_owner():
+        return "Unauthorized", 403
+    name = request.form.get("name", "").strip()
+    price = int(request.form.get("price", 0) or 0)
+    image = request.form.get("image", "").strip()
+    description = request.form.get("description", "").strip()
+    if name and price > 0 and image:
+        PRODUCTS.append({
+            "id": "mug-" + uuid.uuid4().hex[:8],
+            "name": name,
+            "price": price,
+            "image": image,
+            "description": description or "Handcrafted ceramic mug."
+        })
+    return redirect(url_for("home", msg="Product added!"))
+
+
+@app.route("/product/edit/<pid>", methods=["POST"])
+def edit_product(pid):
+    if not is_owner():
+        return "Unauthorized", 403
+    p = get_product(pid)
+    if p:
+        p["name"] = request.form.get("name", p["name"]).strip() or p["name"]
+        p["price"] = int(request.form.get("price", p["price"]) or p["price"])
+        p["image"] = request.form.get("image", p["image"]).strip() or p["image"]
+        p["description"] = request.form.get("description", p["description"]).strip() or p["description"]
+    return redirect(url_for("home", msg="Product updated!"))
+
+
+@app.route("/product/delete/<pid>", methods=["POST"])
+def delete_product(pid):
+    if not is_owner():
+        return "Unauthorized", 403
+    global PRODUCTS
+    PRODUCTS = [p for p in PRODUCTS if p["id"] != pid]
     cart = get_cart()
-    pid = str(product_id)
+    if pid in cart:
+        del cart[pid]
+        save_cart(cart)
+    return redirect(url_for("home", msg="Product deleted!"))
+
+
+@app.route("/cart/add/<pid>", methods=["POST"])
+def cart_add(pid):
+    if not get_product(pid):
+        return redirect(url_for("home"))
+    cart = get_cart()
+    cart[pid] = int(cart.get(pid, 0)) + 1
+    save_cart(cart)
+    return redirect(url_for("home", msg="Added to cart!"))
+
+
+@app.route("/cart/update/<pid>", methods=["POST"])
+def cart_update(pid):
+    cart = get_cart()
     op = request.form.get("op")
     if pid in cart:
         if op == "inc":
@@ -148,257 +480,64 @@ def update_cart(product_id):
             cart[pid] = int(cart[pid]) - 1
             if cart[pid] <= 0:
                 del cart[pid]
-        elif op == "remove":
-            del cart[pid]
-    session["cart"] = cart
+        save_cart(cart)
+    return redirect(url_for("home"))
+
+
+@app.route("/create-razorpay-order", methods=["POST"])
+def create_razorpay_order():
+    _, _, _, total, _ = calc_cart_summary()
+    if total <= 0:
+        return jsonify({"error": "Cart is empty"}), 400
+
+    try:
+        client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
+        rzp_order = client.order.create({
+            "amount": int(total * 100),  # paise में
+            "currency": "INR",
+            "payment_capture": 1
+        })
+        return jsonify({
+            "key_id": RAZORPAY_KEY_ID,
+            "order_id": rzp_order["id"],
+            "amount": int(total * 100)
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/verify-razorpay-payment", methods=["POST"])
+def verify_razorpay_payment():
+    data = request.get_json(force=True)
+    rzp_order_id = data.get("razorpay_order_id", "")
+    rzp_payment_id = data.get("razorpay_payment_id", "")
+    rzp_signature = data.get("razorpay_signature", "")
+
+    try:
+        client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
+        client.utility.verify_payment_signature({
+            "razorpay_order_id": rzp_order_id,
+            "razorpay_payment_id": rzp_payment_id,
+            "razorpay_signature": rzp_signature
+        })
+    except Exception:
+        return jsonify({"ok": False, "error": "Signature verification failed"}), 400
+
+    items, _, _, total, _ = calc_cart_summary()
+    summary = ", ".join([f"{i['product']['name']} x{i['qty']}" for i in items])
+
+    ORDERS.append({
+        "name": data.get("name", ""),
+        "phone": data.get("phone", ""),
+        "address": data.get("address", ""),
+        "items": summary,
+        "amount": total,
+        "payment_id": rzp_payment_id
+    })
+
+    session["cart"] = {}
     session.modified = True
-    return redirect(url_for("cart"))
-
-
-@app.route("/checkout", methods=["GET", "POST"])
-def checkout():
-    raw_cart = get_cart()
-    items = []
-    subtotal = 0
-    for pid, qty in raw_cart.items():
-        product = db.session.get(Product, int(pid))
-        if product:
-            line_total = product.price * int(qty)
-            subtotal += line_total
-            items.append({"product": product, "qty": int(qty), "line_total": line_total})
-
-    if not items:
-        flash("Your cart is empty. Please choose a mug first.", "error")
-        return redirect(url_for("index"))
-
-    shipping = 0 if subtotal >= 999 else 79
-    total = subtotal + shipping
-
-    if request.method == "POST":
-        customer_name = request.form.get("customer_name", "").strip()
-        mobile = request.form.get("mobile", "").strip()
-        address = request.form.get("address", "").strip()
-        city = request.form.get("city", "").strip()
-        pincode = request.form.get("pincode", "").strip()
-        payment_method = request.form.get("payment_method", "Cash on Delivery")
-
-        if not all([customer_name, mobile, address, city, pincode]):
-            flash("Please fill all delivery details.", "error")
-            return redirect(url_for("checkout"))
-
-        summary = ", ".join([f"{i['product'].name} (x{i['qty']})" for i in items])
-        order_num = "SAB" + "".join(random.choices(string.digits, k=6))
-
-        order = Order(
-            order_number=order_num,
-            user_id=current_user.id if current_user.is_authenticated else None,
-            customer_name=customer_name,
-            mobile=mobile,
-            address=address,
-            city=city,
-            pincode=pincode,
-            payment_method=payment_method,
-            items_summary=summary,
-            total_amount=total,
-            status="Confirmed",
-        )
-        db.session.add(order)
-        db.session.commit()
-
-        session["cart"] = {}
-        session.modified = True
-        flash(f"Order placed successfully! Your Order ID is {order_num}", "success")
-        return redirect(url_for("track_order", order_id=order_num))
-
-    return render_template("checkout.html", items=items, subtotal=subtotal, shipping=shipping, total=total)
-
-
-@app.route("/track-order", methods=["GET", "POST"])
-def track_order():
-    query = (request.form.get("query") or request.args.get("order_id") or "").strip()
-    orders = []
-    if query:
-        orders = Order.query.filter(
-            (Order.order_number.ilike(f"%{query}%")) | (Order.mobile == query)
-        ).order_by(Order.id.desc()).all()
-    elif current_user.is_authenticated:
-        orders = Order.query.filter_by(mobile=current_user.mobile).order_by(Order.id.desc()).all()
-    return render_template("track_order.html", orders=orders, query=query)
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if request.method == "POST":
-        action = request.form.get("action")
-        if action == "admin_pass":
-            pwd = request.form.get("password", "").strip()
-            if pwd == ADMIN_PASSWORD:
-                admin = User.query.filter_by(mobile=ADMIN_MOBILE).first()
-                if not admin:
-                    admin = User(mobile=ADMIN_MOBILE, name="Store Admin", is_admin=True)
-                    db.session.add(admin)
-                    db.session.commit()
-                login_user(admin)
-                flash("Welcome to Full Editable Admin Panel!", "success")
-                return redirect(url_for("admin_dashboard"))
-            flash("Wrong Admin Password.", "error")
-            return redirect(url_for("login"))
-
-        elif action == "send_otp":
-            mobile = request.form.get("mobile", "").strip()
-            if len(mobile) < 10:
-                flash("Please enter a valid 10-digit mobile number.", "error")
-                return redirect(url_for("login"))
-            otp = str(random.randint(1000, 9999))
-            session["pending_mobile"] = mobile
-            session["pending_otp"] = otp
-            session["otp_step"] = "verify"
-            flash(f"OTP sent to {mobile}. (OTP: {otp})", "success")
-            return redirect(url_for("login"))
-
-        elif action == "verify_otp":
-            entered_otp = request.form.get("otp", "").strip()
-            if entered_otp == session.get("pending_otp"):
-                mobile = session.get("pending_mobile")
-                user = User.query.filter_by(mobile=mobile).first()
-                if not user:
-                    user = User(mobile=mobile, is_admin=(mobile == ADMIN_MOBILE))
-                    db.session.add(user)
-                    db.session.commit()
-                login_user(user)
-                session.pop("otp_step", None)
-                session.pop("pending_otp", None)
-                return redirect(url_for("admin_dashboard") if user.is_admin else url_for("index"))
-            flash("Invalid OTP.", "error")
-            return redirect(url_for("login"))
-
-        elif action == "reset":
-            session.pop("otp_step", None)
-            session.pop("pending_otp", None)
-            return redirect(url_for("login"))
-
-    return render_template(
-        "login.html",
-        step=session.get("otp_step", "mobile"),
-        pending_mobile=session.get("pending_mobile", ""),
-        demo_otp=session.get("pending_otp", ""),
-    )
-
-
-@app.route("/logout")
-@login_required
-def logout():
-    logout_user()
-    flash("Logged out.", "success")
-    return redirect(url_for("index"))
-
-
-@app.route("/admin")
-@login_required
-def admin_dashboard():
-    if not current_user.is_admin:
-        flash("Admin login required.", "error")
-        return redirect(url_for("login"))
-    products = Product.query.order_by(Product.id.desc()).all()
-    orders = Order.query.order_by(Order.id.desc()).all()
-    return render_template("admin.html", products=products, orders=orders)
-
-
-@app.route("/admin/settings", methods=["POST"])
-@login_required
-def admin_save_settings():
-    if not current_user.is_admin:
-        return redirect(url_for("index"))
-    for key in DEFAULT_SETTINGS.keys():
-        if key in request.form:
-            row = SiteSetting.query.filter_by(key=key).first()
-            if row:
-                row.value = request.form[key]
-            else:
-                db.session.add(SiteSetting(key=key, value=request.form[key]))
-    db.session.commit()
-    flash("All website texts & settings saved!", "success")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.route("/admin/product/add", methods=["POST"])
-@login_required
-def admin_add_product():
-    if not current_user.is_admin:
-        return redirect(url_for("index"))
-    name = request.form.get("name", "").strip()
-    price = float(request.form.get("price", 0) or 0)
-    orig = request.form.get("original_price", "").strip()
-    original_price = float(orig) if orig else None
-    badge = request.form.get("badge", "").strip()
-    image_url = request.form.get("image_url", "").strip()
-    description = request.form.get("description", "").strip()
-
-    if name and price > 0:
-        db.session.add(Product(
-            name=name,
-            price=price,
-            original_price=original_price,
-            badge=badge,
-            image_url=image_url,
-            description=description,
-        ))
-        db.session.commit()
-        flash("New mug added!", "success")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.route("/admin/product/edit/<int:product_id>", methods=["POST"])
-@login_required
-def admin_edit_product(product_id):
-    if not current_user.is_admin:
-        return redirect(url_for("index"))
-    p = db.get_or_404(Product, product_id)
-    p.name = request.form.get("name", p.name).strip()
-    p.price = float(request.form.get("price", p.price) or p.price)
-    orig = request.form.get("original_price", "").strip()
-    p.original_price = float(orig) if orig else None
-    p.badge = request.form.get("badge", p.badge).strip()
-    p.image_url = request.form.get("image_url", p.image_url).strip()
-    p.description = request.form.get("description", p.description).strip()
-    db.session.commit()
-    flash("Mug updated!", "success")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.route("/admin/product/delete/<int:product_id>", methods=["POST"])
-@login_required
-def admin_delete_product(product_id):
-    if not current_user.is_admin:
-        return redirect(url_for("index"))
-    p = db.get_or_404(Product, product_id)
-    db.session.delete(p)
-    db.session.commit()
-    flash("Product deleted.", "success")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.route("/admin/products/clear-all", methods=["POST"])
-@login_required
-def admin_clear_products():
-    if not current_user.is_admin:
-        return redirect(url_for("index"))
-    Product.query.delete()
-    db.session.commit()
-    flash("All products removed!", "success")
-    return redirect(url_for("admin_dashboard"))
-
-
-@app.route("/admin/order/status/<int:order_id>", methods=["POST"])
-@login_required
-def admin_order_status(order_id):
-    if not current_user.is_admin:
-        return redirect(url_for("index"))
-    order = db.get_or_404(Order, order_id)
-    order.status = request.form.get("status", order.status)
-    db.session.commit()
-    flash(f"Order {order.order_number} updated to {order.status}.", "success")
-    return redirect(url_for("admin_dashboard"))
+    return jsonify({"ok": True})
 
 
 if __name__ == "__main__":
