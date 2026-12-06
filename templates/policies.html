@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Policy - Sabana Mug Store</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-8">
+    <div class="max-w-4xl mx-auto bg-white p-10 rounded-xl shadow-md">
+        <h1 class="text-3xl font-bold mb-6 capitalize">{{ type }} Policy</h1>
+        <div class="text-gray-700 space-y-4">
+            <p>This is the {{ type }} policy for Sabana Mug Store.</p>
+            <p>For any queries, contact us at:</p>
+            <ul class="list-disc pl-5">
+                <li>Email: {{ email }}</li>
+                <li>Phone: {{ phone }}</li>
+                <li>Address: {{ address }}</li>
+            </ul>
+        </div>
+        <a href="/" class="inline-block mt-8 text-indigo-600 font-semibold">&larr; Back to Home</a>
+    </div>
+</body>
+</html>
