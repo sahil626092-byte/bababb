@@ -4,4 +4,4 @@ Flask-Login==0.6.3
 gunicorn==22.0.0
 python-dotenv==1.0.1
 razorpay==1.4.2
-setuptools
+setuptools<81
