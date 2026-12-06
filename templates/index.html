@@ -1,127 +1,209 @@
 {% extends "base.html" %}
 
-{% block title %}Sabana Mug Store — Handcrafted Mugs{% endblock %}
-
 {% block content %}
-  <!-- Hero Slider Section -->
+  <!-- Hero Slider -->
   <section class="relative bg-gray-900 text-white overflow-hidden">
-    <div id="hero-slider" class="relative h-[420px] sm:h-[480px] w-full">
-      {% set slides = [
-        {
-          'title': 'Elevate Your Daily Coffee Ritual',
-          'subtitle': 'Handcrafted ceramic mugs built for warmth, style, and everyday comfort.',
-          'image': 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=1400&q=80',
-          'cta': 'Shop Mugs'
-        },
-        {
-          'title': 'Artisan Glazes & Bold Designs',
-          'subtitle': 'Limited batch stoneware and matte finishes made to stand out.',
-          'image': 'https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=1400&q=80',
-          'cta': 'Explore Collection'
-        }
-      ] %}
-
-      {% for slide in slides %}
-        <div class="slide {% if not loop.first %}hidden{% endif %} absolute inset-0 transition-opacity duration-500">
-          <img src="{{ slide.image }}" alt="{{ slide.title }}" class="w-full h-full object-cover opacity-55" />
-          <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-900/40 to-transparent flex items-center">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-              <div class="max-w-xl space-y-4">
-                <span class="inline-block bg-amber-600/90 text-white text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full">
-                  Sabana Originals
-                </span>
-                <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight">
-                  {{ slide.title }}
-                </h1>
-                <p class="text-gray-200 text-sm sm:text-base">
-                  {{ slide.subtitle }}
-                </p>
-                <div class="pt-2">
-                  <a href="#products" class="inline-block bg-amber-600 hover:bg-amber-500 text-white font-semibold px-6 py-3 rounded-lg shadow transition">
-                    {{ slide.cta }}
-                  </a>
-                </div>
+    <div id="hero-slider" class="relative h-[430px] sm:h-[500px] w-full">
+      <div class="slide absolute inset-0">
+        <img src="{{ site.hero_image }}" alt="{{ site.hero_title }}" class="w-full h-full object-cover opacity-50" />
+        <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-900/40 to-transparent flex items-center">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+            <div class="max-w-xl space-y-4">
+              <span class="inline-block bg-amber-600 text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">
+                {{ site.hero_badge }}
+              </span>
+              <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight">{{ site.hero_title }}</h1>
+              <p class="text-gray-200 text-sm sm:text-base">{{ site.hero_subtitle }}</p>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <a href="#products" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-6 py-3 rounded-lg shadow transition">
+                  {{ site.hero_cta }}
+                </a>
+                <a href="/track-order" class="bg-white/15 hover:bg-white/25 text-white font-semibold px-5 py-3 rounded-lg backdrop-blur transition">
+                  Track Order
+                </a>
               </div>
             </div>
           </div>
         </div>
-      {% endfor %}
+      </div>
 
-      <!-- Slider Controls -->
-      <button type="button" onclick="prevSlide()" aria-label="Previous slide"
-        class="hidden sm:flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white absolute left-4 top-1/2 -translate-y-1/2">
-        &#10094;
-      </button>
-      <button type="button" onclick="nextSlide()" aria-label="Next slide"
-        class="hidden sm:flex items-center justify-center w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white absolute right-4 top-1/2 -translate-y-1/2">
-        &#10095;
-      </button>
+      <div class="slide hidden absolute inset-0">
+        <img src="{{ site.slide2_image }}" alt="{{ site.slide2_title }}" class="w-full h-full object-cover opacity-50" />
+        <div class="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-900/40 to-transparent flex items-center">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+            <div class="max-w-xl space-y-4">
+              <span class="inline-block bg-amber-600 text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">
+                HANDCRAFTED QUALITY
+              </span>
+              <h2 class="text-3xl sm:text-5xl font-extrabold leading-tight">{{ site.slide2_title }}</h2>
+              <p class="text-gray-200 text-sm sm:text-base">{{ site.slide2_subtitle }}</p>
+              <div class="pt-2">
+                <a href="#products" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-6 py-3 rounded-lg shadow transition">
+                  Explore Collection
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" onclick="prevSlide()" class="flex items-center justify-center w-9 h-9 rounded-full bg-black/50 text-white absolute left-3 top-1/2 -translate-y-1/2">&#10094;</button>
+      <button type="button" onclick="nextSlide()" class="flex items-center justify-center w-9 h-9 rounded-full bg-black/50 text-white absolute right-3 top-1/2 -translate-y-1/2">&#10095;</button>
     </div>
   </section>
 
-  <!-- Products Grid -->
-  <section id="products" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-2">
-      <div>
-        <h2 class="text-2xl sm:text-3xl font-bold text-gray-900">Featured Mugs</h2>
-        <p class="text-sm text-gray-500 mt-1">Select quantity and add to cart or buy directly.</p>
+  <!-- Trust Highlights Strip -->
+  <section class="bg-white border-b border-gray-100">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+      <div class="p-3 rounded-xl bg-amber-50/60">
+        <p class="font-bold text-amber-900 text-sm sm:text-base">100% Food-Safe Glaze</p>
+        <p class="text-xs text-gray-500 mt-0.5">Lead-free &amp; microwave safe</p>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-50/60">
+        <p class="font-bold text-amber-900 text-sm sm:text-base">Breakage-Safe Box</p>
+        <p class="text-xs text-gray-500 mt-0.5">Free replacement if damaged</p>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-50/60">
+        <p class="font-bold text-amber-900 text-sm sm:text-base">Cash on Delivery</p>
+        <p class="text-xs text-gray-500 mt-0.5">Pay safely at your doorstep</p>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-50/60">
+        <p class="font-bold text-amber-900 text-sm sm:text-base">4.9★ Rated Store</p>
+        <p class="text-xs text-gray-500 mt-0.5">Loved by 10,000+ buyers</p>
       </div>
     </div>
+  </section>
 
-    {% if products %}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-        {% for product in products %}
-          <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col justify-between hover:shadow-md transition">
-            <div>
-              <div class="aspect-square bg-gray-100 overflow-hidden">
-                <img
-                  src="{{ product.image_url or 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=800&q=80' }}"
-                  alt="{{ product.name }}"
-                  class="w-full h-full object-cover hover:scale-105 transition duration-300"
-                />
-              </div>
-              <div class="p-5">
-                <div class="flex items-start justify-between gap-2">
-                  <h3 class="text-lg font-bold text-gray-900">{{ product.name }}</h3>
-                  <span class="text-lg font-extrabold text-amber-800 whitespace-nowrap">₹{{ "%.0f"|format(product.price) }}</span>
-                </div>
-                {% if product.description %}
-                  <p class="text-sm text-gray-500 mt-2 line-clamp-2">{{ product.description }}</p>
+  <!-- Products Section -->
+  <section id="products" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <div class="mb-8">
+      <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Curated Collection</span>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1">Featured Coffee &amp; Tea Mugs</h2>
+      <p class="text-sm text-gray-500 mt-1">Choose quantity and order directly with instant confirmation.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+      {% for product in products %}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col justify-between hover:shadow-md transition">
+          <div>
+            <div class="relative aspect-square bg-gray-100 overflow-hidden">
+              {% if product.badge %}
+                <span class="absolute top-3 left-3 z-10 bg-amber-800 text-white text-xs font-bold px-2.5 py-1 rounded-full">
+                  {{ product.badge }}
+                </span>
+              {% endif %}
+              <img
+                src="{{ product.image_url or 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=800&q=80' }}"
+                alt="{{ product.name }}"
+                class="w-full h-full object-cover hover:scale-105 transition duration-300"
+              />
+            </div>
+            <div class="p-5">
+              <h3 class="text-lg font-bold text-gray-900">{{ product.name }}</h3>
+              <div class="flex items-baseline space-x-2 mt-1">
+                <span class="text-xl font-extrabold text-amber-800">₹{{ "%.0f"|format(product.price) }}</span>
+                {% if product.original_price and product.original_price > product.price %}
+                  <span class="text-sm text-gray-400 line-through">₹{{ "%.0f"|format(product.original_price) }}</span>
+                  <span class="text-xs font-semibold text-green-700 bg-green-50 px-2 py-0.5 rounded">
+                    Save ₹{{ "%.0f"|format(product.original_price - product.price) }}
+                  </span>
                 {% endif %}
               </div>
+              {% if product.description %}
+                <p class="text-sm text-gray-500 mt-2">{{ product.description }}</p>
+              {% endif %}
             </div>
-
-            <form action="/add-to-cart/{{ product.id }}" method="POST" class="px-5 pb-5 pt-2 border-t border-gray-50 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase text-gray-500">Quantity</span>
-                <div class="inline-flex items-center border border-gray-200 rounded-lg overflow-hidden">
-                  <button type="button" onclick="changeQty('qty-{{ product.id }}', -1)" class="px-3 py-1 bg-gray-50 hover:bg-gray-100 font-bold text-gray-700">-</button>
-                  <input id="qty-{{ product.id }}" type="number" name="quantity" value="1" min="1" max="20"
-                    class="w-12 text-center text-sm font-semibold focus:outline-none" />
-                  <button type="button" onclick="changeQty('qty-{{ product.id }}', 1)" class="px-3 py-1 bg-gray-50 hover:bg-gray-100 font-bold text-gray-700">+</button>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2">
-                <button type="submit" name="action" value="cart"
-                  class="w-full py-2.5 px-3 rounded-lg border border-amber-700 text-amber-800 hover:bg-amber-50 text-sm font-semibold transition">
-                  Add to Cart
-                </button>
-                <button type="submit" name="action" value="buy_now"
-                  class="w-full py-2.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold transition">
-                  Buy Now
-                </button>
-              </div>
-            </form>
           </div>
-        {% endfor %}
+
+          <form action="/add-to-cart/{{ product.id }}" method="POST" class="px-5 pb-5 pt-3 border-t border-gray-50 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase text-gray-500">Quantity</span>
+              <div class="inline-flex items-center border border-gray-200 rounded-lg overflow-hidden">
+                <button type="button" onclick="changeQty('qty-{{ product.id }}', -1)" class="px-3 py-1 bg-gray-50 hover:bg-gray-100 font-bold">-</button>
+                <input id="qty-{{ product.id }}" type="number" name="quantity" value="1" min="1" max="20" class="w-12 text-center text-sm font-semibold focus:outline-none" />
+                <button type="button" onclick="changeQty('qty-{{ product.id }}', 1)" class="px-3 py-1 bg-gray-50 hover:bg-gray-100 font-bold">+</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="submit" name="action" value="cart" class="w-full py-2.5 rounded-lg border border-amber-700 text-amber-800 hover:bg-amber-50 text-sm font-semibold transition">
+                Add to Cart
+              </button>
+              <button type="submit" name="action" value="buy_now" class="w-full py-2.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold transition">
+                Buy Now
+              </button>
+            </div>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Why Trust Sabana Section -->
+  <section id="why-sabana" class="bg-white border-y border-gray-100 py-14">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Our Quality Promise</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1">{{ site.trust_heading }}</h2>
       </div>
-    {% else %}
-      <div class="bg-white border border-dashed border-gray-300 rounded-2xl p-10 text-center">
-        <p class="text-gray-600 font-medium">No products added yet.</p>
-        <p class="text-sm text-gray-400 mt-1">Add mugs from the Admin panel to display them here.</p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="p-6 rounded-2xl bg-gray-50 border border-gray-100">
+          <h3 class="font-bold text-lg text-gray-900">High-Fired Ceramic Strength</h3>
+          <p class="text-sm text-gray-600 mt-2">Every mug is kiln-fired at 1250°C so your coffee stays hot longer without cracking or staining.</p>
+        </div>
+        <div class="p-6 rounded-2xl bg-gray-50 border border-gray-100">
+          <h3 class="font-bold text-lg text-gray-900">3-Layer Foam Drop Protection</h3>
+          <p class="text-sm text-gray-600 mt-2">Shipped in custom shock-proof boxes. If anything arrives chipped, we send a free replacement within 48 hours.</p>
+        </div>
+        <div class="p-6 rounded-2xl bg-gray-50 border border-gray-100">
+          <h3 class="font-bold text-lg text-gray-900">Real-Time Order Tracking</h3>
+          <p class="text-sm text-gray-600 mt-2">Track your parcel anytime using your Order ID or mobile number with full transparency.</p>
+        </div>
       </div>
-    {% endif %}
+    </div>
+  </section>
+
+  <!-- Customer Reviews Section -->
+  <section id="reviews" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+    <div class="text-center max-w-2xl mx-auto mb-10">
+      <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Verified Buyers</span>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-1">What Our Customers Say</h2>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs">
+        <div class="text-amber-500 text-sm font-bold">★★★★★ Verified Purchase</div>
+        <p class="text-sm text-gray-700 mt-3">"Packing was super safe and the matte finish feels like a premium café mug. Ordered 2 more for gifting!"</p>
+        <p class="text-xs font-bold text-gray-900 mt-4">— Aarav Sharma, Indore</p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs">
+        <div class="text-amber-500 text-sm font-bold">★★★★★ Verified Purchase</div>
+        <p class="text-sm text-gray-700 mt-3">"Handle grip is really comfortable and keeps my morning filter coffee warm for a long time."</p>
+        <p class="text-xs font-bold text-gray-900 mt-4">— Priya Verma, Bhopal</p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs">
+        <div class="text-amber-500 text-sm font-bold">★★★★★ Verified Purchase</div>
+        <p class="text-sm text-gray-700 mt-3">"Fast delivery and genuine quality. Cash on delivery option made ordering effortless."</p>
+        <p class="text-xs font-bold text-gray-900 mt-4">— Rohit Meena, Jaipur</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Section -->
+  <section id="faq" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-6">
+    <h2 class="text-2xl font-extrabold text-gray-900 text-center mb-6">Frequently Asked Questions</h2>
+    <div class="space-y-3">
+      <details class="bg-white p-4 rounded-xl border border-gray-100">
+        <summary class="font-semibold text-gray-900 cursor-pointer">Are Sabana mugs microwave and dishwasher safe?</summary>
+        <p class="text-sm text-gray-600 mt-2">Yes, all our ceramic mugs are 100% microwave, dishwasher, and food-safe.</p>
+      </details>
+      <details class="bg-white p-4 rounded-xl border border-gray-100">
+        <summary class="font-semibold text-gray-900 cursor-pointer">What if a mug breaks during courier delivery?</summary>
+        <p class="text-sm text-gray-600 mt-2">Just share an unboxing photo on our support number within 24 hours and we will ship a free replacement immediately.</p>
+      </details>
+      <details class="bg-white p-4 rounded-xl border border-gray-100">
+        <summary class="font-semibold text-gray-900 cursor-pointer">Is Cash on Delivery (COD) available?</summary>
+        <p class="text-sm text-gray-600 mt-2">Yes, COD and UPI both are supported across India.</p>
+      </details>
+    </div>
   </section>
 {% endblock %}
 
@@ -129,27 +211,20 @@
 <script>
   let currentSlide = 0;
   const slides = document.querySelectorAll('#hero-slider .slide');
-
-  function showSlide(index) {
+  function showSlide(i) {
     if (!slides.length) return;
-    currentSlide = (index + slides.length) % slides.length;
-    slides.forEach((s, i) => s.classList.toggle('hidden', i !== currentSlide));
+    currentSlide = (i + slides.length) % slides.length;
+    slides.forEach((s, idx) => s.classList.toggle('hidden', idx !== currentSlide));
   }
-
   function nextSlide() { showSlide(currentSlide + 1); }
   function prevSlide() { showSlide(currentSlide - 1); }
+  if (slides.length > 1) setInterval(nextSlide, 5000);
 
-  if (slides.length > 1) {
-    setInterval(nextSlide, 5000);
-  }
-
-  function changeQty(inputId, delta) {
-    const el = document.getElementById(inputId);
+  function changeQty(id, delta) {
+    const el = document.getElementById(id);
     if (!el) return;
-    const min = parseInt(el.min || '1', 10);
-    const max = parseInt(el.max || '99', 10);
-    const nextVal = Math.min(max, Math.max(min, (parseInt(el.value || '1', 10) || 1) + delta));
-    el.value = nextVal;
+    const val = Math.min(20, Math.max(1, (parseInt(el.value || '1', 10) || 1) + delta));
+    el.value = val;
   }
 </script>
 {% endblock %}
