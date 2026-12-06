@@ -11,23 +11,17 @@
             <a href="/admin/logout" class="bg-red-500 text-white px-4 py-2 rounded-lg">Logout</a>
         </div>
 
-        <!-- WEBSITE CONTENT EDITOR (Yahan se saara text change hoga) -->
         <div class="bg-white p-6 rounded-xl shadow mb-6">
             <h2 class="text-2xl font-bold mb-4 text-indigo-600">Website Content Editor</h2>
             <form method="POST" action="/admin/settings/update" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
                 <div class="md:col-span-2"><hr class="my-2"><h3 class="font-bold text-lg">Header Section</h3></div>
                 <div><label class="text-sm font-semibold">Store Name</label><input type="text" name="site_name" value="{{ settings.site_name }}" class="w-full border p-2 rounded"></div>
                 <div><label class="text-sm font-semibold">Hero Button Text</label><input type="text" name="hero_btn" value="{{ settings.hero_btn }}" class="w-full border p-2 rounded"></div>
                 <div><label class="text-sm font-semibold">Hero Image URL</label><input type="text" name="hero_image" value="{{ settings.hero_image }}" class="w-full border p-2 rounded"></div>
-                <div><label class="text-sm font-semibold">Hero Badge (Top Text)</label><input type="text" name="hero_badge" value="{{ settings.hero_badge }}" class="w-full border p-2 rounded"></div>
-                <div><label class="text-sm font-semibold">Hero Title (Main)</label><input type="text" name="hero_title" value="{{ settings.hero_title }}" class="w-full border p-2 rounded"></div>
-                <div><label class="text-sm font-semibold">Hero Title (Highlight Color)</label><input type="text" name="hero_title_highlight" value="{{ settings.hero_title_highlight }}" class="w-full border p-2 rounded"></div>
+                <div><label class="text-sm font-semibold">Hero Badge</label><input type="text" name="hero_badge" value="{{ settings.hero_badge }}" class="w-full border p-2 rounded"></div>
+                <div><label class="text-sm font-semibold">Hero Title</label><input type="text" name="hero_title" value="{{ settings.hero_title }}" class="w-full border p-2 rounded"></div>
+                <div><label class="text-sm font-semibold">Hero Highlight</label><input type="text" name="hero_title_highlight" value="{{ settings.hero_title_highlight }}" class="w-full border p-2 rounded"></div>
                 <div class="md:col-span-2"><label class="text-sm font-semibold">Hero Description</label><textarea name="hero_desc" class="w-full border p-2 rounded" rows="2">{{ settings.hero_desc }}</textarea></div>
-
-                <div class="md:col-span-2"><hr class="my-2"><h3 class="font-bold text-lg">Products Section</h3></div>
-                <div><label class="text-sm font-semibold">Products Subtitle</label><input type="text" name="products_subtitle" value="{{ settings.products_subtitle }}" class="w-full border p-2 rounded"></div>
-                <div><label class="text-sm font-semibold">Products Main Title</label><input type="text" name="products_title" value="{{ settings.products_title }}" class="w-full border p-2 rounded"></div>
 
                 <div class="md:col-span-2"><hr class="my-2"><h3 class="font-bold text-lg">Footer & Contact</h3></div>
                 <div><label class="text-sm font-semibold">Email</label><input type="text" name="contact_email" value="{{ settings.contact_email }}" class="w-full border p-2 rounded"></div>
@@ -36,12 +30,11 @@
                 <div class="md:col-span-2"><label class="text-sm font-semibold">Footer Description</label><textarea name="footer_text" class="w-full border p-2 rounded" rows="2">{{ settings.footer_text }}</textarea></div>
 
                 <div class="md:col-span-2 mt-4">
-                    <button type="submit" class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-bold w-full hover:bg-indigo-700">💾 Save All Website Content</button>
+                    <button type="submit" class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-bold w-full hover:bg-indigo-700">💾 Save All Content</button>
                 </div>
             </form>
         </div>
 
-        <!-- ADD PRODUCT -->
         <div class="bg-white p-6 rounded-xl shadow mb-6">
             <h2 class="text-xl font-bold mb-4">Add Product</h2>
             <form method="POST" action="/admin/product/add" class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -53,7 +46,6 @@
             </form>
         </div>
 
-        <!-- LIST PRODUCTS -->
         <div class="bg-white p-6 rounded-xl shadow">
             <h2 class="text-xl font-bold mb-4">Products</h2>
             <table class="w-full text-left">
