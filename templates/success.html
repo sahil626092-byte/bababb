@@ -1,15 +1,114 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Payment Successful</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmed - {{ site_name }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f0fdf4; }
+        
+        /* Tick Animation */
+        .checkmark-circle {
+            stroke-dasharray: 166;
+            stroke-dashoffset: 166;
+            stroke-width: 2;
+            stroke-miterlimit: 10;
+            stroke: #22c55e;
+            fill: none;
+            animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+        }
+        .checkmark {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            display: block;
+            stroke-width: 2;
+            stroke: #fff;
+            stroke-miterlimit: 10;
+            margin: 10% auto;
+            box-shadow: inset 0px 0px 0px #22c55e;
+            animation: fill .4s ease-in-out .4s forwards, scale .3s ease-in-out .9s both;
+        }
+        .checkmark-check {
+            transform-origin: 50% 50%;
+            stroke-dasharray: 48;
+            stroke-dashoffset: 48;
+            animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.8s forwards;
+        }
+        @keyframes stroke { 100% { stroke-dashoffset: 0; } }
+        @keyframes scale { 0%, 100% { transform: none; } 50% { transform: scale3d(1.1, 1.1, 1); } }
+        @keyframes fill { 100% { box-shadow: inset 0px 0px 0px 60px #22c55e; } }
+
+        /* Confetti (Optional CSS) */
+        .confetti { position: absolute; width: 10px; height: 10px; background-color: #fbbf24; animation: fall 3s linear infinite; }
+        @keyframes fall { to { transform: translateY(100vh) rotate(720deg); } }
+    </style>
 </head>
-<body class="bg-gray-100 flex items-center justify-center h-screen">
-    <div class="bg-white p-10 rounded-2xl shadow-xl text-center max-w-md">
-        <div class="text-6xl mb-4">🎉</div>
-        <h1 class="text-3xl font-bold text-green-600 mb-4">Payment Successful!</h1>
-        <p class="text-gray-600 mb-6">Thank you for your order. Your mug will be shipped soon.</p>
-        <a href="/" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-semibold">Back to Home</a>
-    </div>
+<body class="text-slate-800 min-h-screen flex flex-col justify-between relative overflow-hidden">
+
+    <!-- Confetti Effects (For Celebration) -->
+    <div class="confetti top-0 left-[10%]" style="animation-delay: 0s; background-color: #f59e0b;"></div>
+    <div class="confetti top-0 left-[20%]" style="animation-delay: 0.5s; background-color: #3b82f6;"></div>
+    <div class="confetti top-0 left-[40%]" style="animation-delay: 1s; background-color: #ec4899;"></div>
+    <div class="confetti top-0 left-[70%]" style="animation-delay: 0.2s; background-color: #10b981;"></div>
+    <div class="confetti top-0 left-[90%]" style="animation-delay: 0.8s; background-color: #f59e0b;"></div>
+
+    <!-- Navbar -->
+    <nav class="bg-white border-b border-slate-200">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-center items-center">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl">☕</span>
+                <h1 class="text-2xl font-bold text-slate-900">{{ site_name }}</h1>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-100 max-w-lg w-full p-8 text-center relative z-10">
+            
+            <!-- Animated Checkmark -->
+            <svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+                <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none"/>
+                <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+            </svg>
+
+            <h2 class="text-3xl font-extrabold text-slate-900 mt-6 mb-2">Order Confirmed!</h2>
+            <p class="text-slate-500 mb-6">Thank you for shopping with us. Your order has been placed successfully.</p>
+
+            <!-- Order Details Box -->
+            <div class="bg-slate-50 rounded-xl p-5 border border-slate-200 mb-8 text-left">
+                <div class="flex justify-between mb-2">
+                    <span class="text-slate-500 text-sm">Order Status:</span>
+                    <span class="text-emerald-600 font-bold text-sm bg-emerald-100 px-2 py-0.5 rounded">Processing</span>
+                </div>
+                <div class="flex justify-between mb-2">
+                    <span class="text-slate-500 text-sm">Estimated Delivery:</span>
+                    <span class="font-semibold text-sm">3-5 Business Days</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500 text-sm">Support Email:</span>
+                    <span class="font-semibold text-sm text-indigo-600">support@example.com</span>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="space-y-3">
+                <a href="/" class="block w-full bg-[#fb641b] text-white py-3.5 rounded-lg font-bold text-lg hover:bg-[#e65a14] transition shadow-md">
+                    Continue Shopping
+                </a>
+                <p class="text-xs text-slate-400 mt-4">A confirmation email with tracking details will be sent shortly.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-6 text-center text-sm text-slate-500">
+        <p>&copy; 2024 {{ site_name }}. All rights reserved.</p>
+        <p class="mt-1">Need help? <a href="/policy/contact" class="text-indigo-600 hover:underline">Contact Support</a></p>
+    </footer>
+
 </body>
 </html>
