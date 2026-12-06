@@ -9,6 +9,8 @@ if "pkg_resources" not in sys.modules:
     pkg_mod = types.ModuleType("pkg_resources")
     pkg_mod.get_distribution = lambda name: types.SimpleNamespace(version="1.4.2")
     sys.modules["pkg_resources"] = pkg_mod
+    pkg_mod.DistributionNotFound = Exception
+
 
 import razorpay
 
