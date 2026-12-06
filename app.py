@@ -3,12 +3,13 @@ import razorpay
 import sqlite3
 import os
 from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import datetime
 
 app = Flask(__name__)
 app.secret_key = "sabana_mug_store_secret_2024"
 
 # =========================================================
-# ⚙️ RAZORPAY CONFIG (Yahan Apni Keys Daalein)
+# ⚙️ RAZORPAY CONFIG
 # =========================================================
 RAZORPAY_KEY_ID = "rzp_test_U8JCIxfDCcwkw0"
 RAZORPAY_KEY_SECRET = "ePy6JR6aN299EU83Gqfh38JG"
@@ -35,9 +36,6 @@ def set_setting(key, value):
         con.commit()
     finally: con.close()
 
-# =========================================================
-# 🗄️ DATABASE INITIALIZATION (App start hote hi chalega)
-# =========================================================
 def init_db():
     con = db()
     try:
@@ -46,11 +44,13 @@ def init_db():
             description TEXT, image_url TEXT, enabled INTEGER DEFAULT 1)""")
         con.execute("""CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)""")
         con.execute("""CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT)""")
+        con.execute("""CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, customer_name TEXT,
+            customer_phone TEXT, customer_address TEXT, product_details TEXT,
+            amount REAL, status TEXT DEFAULT 'pending', created_at TEXT)""")
         
-        # Default Admin
         con.execute("INSERT OR IGNORE INTO admin(id, username, password) VALUES(1, 'admin', ?)", (generate_password_hash("admin123"),))
         
-        # Default Content Settings
         defaults = {
             "site_name": "SABANA MUG STORE",
             "hero_badge": "✦ PREMIUM COLLECTION ✦",
@@ -61,7 +61,7 @@ def init_db():
             "hero_image": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=1920&q=80",
             "products_title": "Bestselling Mugs",
             "products_subtitle": "OUR COLLECTION",
-            "footer_text": "We craft premium quality mugs designed to make your everyday coffee moments special. Every mug tells a story.",
+            "footer_text": "We craft premium quality mugs designed to make your everyday coffee moments special.",
             "contact_email": "support@sabanamugstore.com",
             "contact_phone": "+91 98765 43210",
             "contact_address": "Mumbai, India"
@@ -69,7 +69,6 @@ def init_db():
         for k, v in defaults.items():
             con.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v))
             
-        # Default Product (Agar koi product nahi hai)
         cur = con.execute("SELECT COUNT(*) c FROM products").fetchone()
         if cur["c"] == 0:
             con.execute("INSERT INTO products(name, price, description, image_url) VALUES(?, ?, ?, ?)", 
@@ -77,36 +76,97 @@ def init_db():
         con.commit()
     finally: con.close()
 
-# App start hote hi Database initialize karein (Gunicorn ke liye zaroori hai)
 with app.app_context():
     init_db()
 
 # =========================================================
-# 🏠 PUBLIC ROUTES
+# 🏠 PUBLIC ROUTES (Flipkart Flow)
 # =========================================================
 @app.route('/')
 def home():
     con = db()
     products = con.execute("SELECT * FROM products WHERE enabled=1").fetchall()
     con.close()
-    
     content = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
     return render_template('index.html', products=products, content=content, key_id=RAZORPAY_KEY_ID)
 
-@app.route('/create-order', methods=['POST'])
-def create_order():
-    data = request.get_json()
-    pid = data.get('product_id')
+# --- CART LOGIC ---
+@app.route('/add-to-cart/<int:pid>')
+def add_to_cart(pid):
+    cart = session.get('cart', [])
+    if pid not in cart:
+        cart.append(pid)
+    session['cart'] = cart
+    flash("Item added to cart!")
+    return redirect(url_for('home'))
+
+@app.route('/cart')
+def cart():
+    cart_ids = session.get('cart', [])
     con = db()
-    product = con.execute("SELECT * FROM products WHERE id=? AND enabled=1", (pid,)).fetchone()
+    products = []
+    total = 0
+    if cart_ids:
+        placeholders = ','.join('?' for _ in cart_ids)
+        products = con.execute(f"SELECT * FROM products WHERE id IN ({placeholders})", cart_ids).fetchall()
+        total = sum(p['price'] for p in products)
     con.close()
-    if not product: return jsonify({"error": "Product not found"}), 400
+    return render_template('cart.html', products=products, total=total, site_name=get_setting("site_name"))
+
+@app.route('/remove-from-cart/<int:pid>')
+def remove_from_cart(pid):
+    cart = session.get('cart', [])
+    if pid in cart:
+        cart.remove(pid)
+    session['cart'] = cart
+    return redirect(url_for('cart'))
+
+# --- CHECKOUT LOGIC ---
+@app.route('/checkout')
+def checkout():
+    cart_ids = session.get('cart', [])
+    if not cart_ids:
+        return redirect(url_for('cart'))
+    con = db()
+    placeholders = ','.join('?' for _ in cart_ids)
+    products = con.execute(f"SELECT * FROM products WHERE id IN ({placeholders})", cart_ids).fetchall()
+    total = sum(p['price'] for p in products)
+    con.close()
+    return render_template('checkout.html', products=products, total=total, key_id=RAZORPAY_KEY_ID, site_name=get_setting("site_name"))
+
+@app.route('/process-order', methods=['POST'])
+def process_order():
+    data = request.get_json()
+    name = data.get('name')
+    phone = data.get('phone')
+    address = data.get('address')
+    
+    cart_ids = session.get('cart', [])
+    if not cart_ids: return jsonify({"error": "Cart is empty"}), 400
+    
+    con = db()
+    placeholders = ','.join('?' for _ in cart_ids)
+    products = con.execute(f"SELECT * FROM products WHERE id IN ({placeholders})", cart_ids).fetchall()
+    total = sum(p['price'] for p in products)
+    con.close()
+    
     try:
         order = client.order.create({
-            "amount": int(product["price"] * 100), "currency": "INR", "receipt": f"order_{pid}",
-            "notes": {"product_name": product["name"]}
+            "amount": int(total * 100), "currency": "INR", "receipt": f"order_{int(datetime.now().timestamp())}",
         })
-        return jsonify({"order_id": order["id"], "amount": product["price"], "name": product["name"]})
+        
+        # Save Order
+        product_names = ", ".join([f"{p['name']} (₹{p['price']})" for p in products])
+        con = db()
+        con.execute("INSERT INTO orders(order_id, customer_name, customer_phone, customer_address, product_details, amount, status, created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (order['id'], name, phone, address, product_names, total, 'pending', datetime.now().isoformat()))
+        con.commit()
+        con.close()
+        
+        # Clear Cart
+        session['cart'] = []
+        
+        return jsonify({"order_id": order["id"], "amount": total})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -145,10 +205,10 @@ def admin_dashboard():
     if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
     con = db()
     products = con.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    orders = con.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
     con.close()
-    
     settings = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
-    return render_template('admin.html', products=products, settings=settings)
+    return render_template('admin.html', products=products, orders=orders, settings=settings)
 
 @app.route('/admin/product/add', methods=['POST'])
 def add_product():
