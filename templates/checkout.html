@@ -82,38 +82,88 @@
     </div>
 
     <script>
-        const KEY_ID = "{{ key_id }}";
-        async function payNow() {
-            const name = document.getElementById('name').value.trim();
-            const phone = document.getElementById('phone').value.trim();
-            const email = document.getElementById('email').value.trim();
-            const address = document.getElementById('address').value.trim();
-            const paymentMethod = document.querySelector('input[name="payment_method"]:checked').value;
-            if (!name || !phone || !email || !address) { alert("Please fill all details."); return; }
-            if (phone.length !== 10) { alert("Please enter a valid 10-digit phone number."); return; }
-            
-            const btn = event.target;
-            const originalText = btn.innerHTML;
-            btn.innerHTML = "Processing...";
-            btn.disabled = true;
+    const KEY_ID = "{{ key_id }}";
+    
+    async function payNow() {
+        const name = document.getElementById('name').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const email = document.getElementById('email').value.trim();
+        const address = document.getElementById('address').value.trim();
+        const paymentMethod = document.querySelector('input[name="payment_method"]:checked').value;
 
-            try {
-                const res = await fetch('/process-order', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, phone, email, address, payment_method: paymentMethod}) });
-                const data = await res.json();
-                if (data.error) { alert(data.error); btn.innerHTML = originalText; btn.disabled = false; return; }
-                
-                if (paymentMethod === 'COD') { window.location.href = "/success?cod=true"; return; }
-                
-                const options = {
-                    key: KEY_ID, amount: data.amount * 100, currency: "INR",
-                    name: "{{ site_name }}", description: "Order Payment", order_id: data.order_id,
-                    prefill: { name: name, contact: phone, email: email },
-                    handler: function (response) { window.location.href = "/success"; },
-                    theme: { color: "#fb641b" }
-                };
-                new Razorpay(options).open();
-            } catch (err) { alert("Something went wrong."); } finally { btn.innerHTML = originalText; btn.disabled = false; }
+        // Strict Validation
+        if (!name || !phone || !email || !address) { 
+            alert("Please fill all delivery details."); 
+            return; 
         }
-    </script>
+        if (phone.length !== 10 || isNaN(phone)) { 
+            alert("Please enter a valid 10-digit phone number."); 
+            return; 
+        }
+        if (!email.includes('@') || !email.includes('.')) {
+            alert("Please enter a valid email address.");
+            return;
+        }
+
+        const btn = document.getElementById('payBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = "Processing...";
+        btn.disabled = true;
+
+        try {
+            const res = await fetch('/process-order', { 
+                method: 'POST', 
+                headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify({name, phone, email, address, payment_method: paymentMethod}) 
+            });
+            
+            const data = await res.json();
+            
+            if (!res.ok) { 
+                alert(data.error || "Something went wrong."); 
+                btn.innerHTML = originalText; 
+                btn.disabled = false; 
+                return; 
+            }
+
+            // Handle COD
+            if (paymentMethod === 'COD') {
+                window.location.href = data.redirect_url;
+                return;
+            }
+
+            // Handle Razorpay
+            const options = {
+                key: KEY_ID, 
+                amount: data.amount * 100, 
+                currency: "INR",
+                name: "{{ site_name }}", 
+                description: "Order Payment", 
+                order_id: data.order_id,
+                prefill: { name: name, contact: phone, email: email },
+                handler: function (response) { 
+                    // Payment success, redirect to success page
+                    window.location.href = "/success?order_id=" + data.order_id + "&method=razorpay"; 
+                },
+                theme: { color: "#fb641b" }
+            };
+            
+            const rzp = new Razorpay(options);
+            
+            rzp.on('payment.failed', function (response){
+                alert("Payment failed. Please try again.");
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+            
+            rzp.open();
+            
+        } catch (err) { 
+            alert("Network error. Please try again."); 
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    }
+</script>
 </body>
 </html>
