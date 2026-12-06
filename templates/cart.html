@@ -123,24 +123,19 @@
     </div>
 
     <script>
-        async function updateQty(pid, change) {
-            const qtyElement = document.getElementById(`qty-${pid}`);
-            let currentQty = parseInt(qtyElement.innerText);
-            let newQty = currentQty + change;
-            
-            if (newQty < 1) return;
-
-            qtyElement.innerText = newQty;
-            
-            await fetch('/update-cart', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({pid: pid, qty: newQty})
-            });
-            
-            // Page reload karein taaki total price update ho jaye
-            window.location.reload();
-        }
+        async function updateQty(pid, action) {
+    const res = await fetch('/update-cart', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({pid: pid, action: action})
+    });
+    const data = await res.json();
+    
+    if (data.success) {
+        // Page refresh karein taaki naya price aur total update ho jaye
+        window.location.reload(); 
+    }
+}
     </script>
 </body>
 </html>
