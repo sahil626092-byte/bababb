@@ -1,41 +1,94 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Sabana Mug Store{% endblock %}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Sabana Mug Store{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-50 text-gray-800 flex min-h-screen flex-col">
-    <nav class="bg-white shadow sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-            <a href="/" class="text-xl font-bold text-orange-600">SABANA MUG STORE</a>
-            <div>
-                <a href="/track-order" class="text-sm font-semibold text-gray-600 hover:text-orange-600 mr-4">Track Order</a>
-                <a href="/cart" class="relative text-sm font-semibold text-gray-600 hover:text-orange-600">
-                    Cart
-                </a>
-            </div>
-        </div>
-    </nav>
+<body class="bg-gray-50 text-gray-800 flex flex-col min-h-screen">
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
+  <!-- Top Announcement Bar -->
+  <div class="bg-amber-900 text-amber-100 text-xs sm:text-sm py-2 px-4 text-center">
+    Free shipping on orders above ₹999 | Fresh ceramic mugs crafted daily
+  </div>
+
+  <!-- Navbar -->
+  <nav class="bg-white shadow-sm sticky top-0 z-50 border-b border-gray-100">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <!-- Brand Logo -->
+        <a href="/" class="flex items-center space-x-2">
+          <span class="text-2xl font-extrabold tracking-wide text-amber-800">SABANA</span>
+          <span class="text-xs font-semibold uppercase tracking-widest text-gray-500">Mug Store</span>
+        </a>
+
+        <!-- Desktop Links -->
+        <div class="hidden md:flex items-center space-x-8 text-sm font-medium">
+          <a href="/" class="hover:text-amber-700 transition">Home</a>
+          <a href="/#products" class="hover:text-amber-700 transition">Mugs</a>
+          <a href="/track-order" class="hover:text-amber-700 transition">Track Order</a>
+          {% if current_user.is_authenticated and getattr(current_user, 'is_admin', False) %}
+            <a href="/admin" class="text-amber-700 font-semibold hover:underline">Admin</a>
+          {% endif %}
+        </div>
+
+        <!-- Cart & Account -->
+        <div class="flex items-center space-x-4">
+          <a href="/cart" class="relative inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold transition">
+            <span>Cart</span>
+            <span id="cart-count" class="ml-2 bg-amber-700 text-white text-xs rounded-full px-2 py-0.5">
+              {{ cart_count|default(0) }}
+            </span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Flash Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="max-w-7xl mx-auto w-full px-4 pt-4 space-y-2">
         {% for category, message in messages %}
-          <div class="p-4 mb-4 text-sm text-center">
+          <div class="p-3 rounded-lg text-sm font-medium {% if category == 'error' %}bg-red-100 text-red-800{% else %}bg-green-100 text-green-800{% endif %}">
             {{ message }}
           </div>
         {% endfor %}
-      {% endif %}
-    {% endwith %}
+      </div>
+    {% endif %}
+  {% endwith %}
 
-    <main class="flex-grow">
-        {% block content %}{% endblock %}
-    </main>
+  <!-- Main Content -->
+  <main class="flex-grow">
+    {% block content %}{% endblock %}
+  </main>
 
-    <footer class="bg-gray-800 text-white py-6 mt-12 text-center">
-        <p>&copy; 2026 Sabana Mug Store. All Rights Reserved.</p>
-    </footer>
+  <!-- Footer -->
+  <footer class="bg-gray-900 text-gray-300 mt-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-3 gap-8 text-sm">
+      <div>
+        <h3 class="text-white font-bold text-base mb-2">Sabana Mug Store</h3>
+        <p class="text-gray-400">Elevate your daily coffee &amp; tea ritual with handcrafted mugs.</p>
+      </div>
+      <div>
+        <h4 class="text-white font-semibold mb-2">Quick Links</h4>
+        <ul class="space-y-1 text-gray-400">
+          <li><a href="/" class="hover:text-white">Home</a></li>
+          <li><a href="/cart" class="hover:text-white">Shopping Cart</a></li>
+          <li><a href="/track-order" class="hover:text-white">Track Order</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="text-white font-semibold mb-2">Support</h4>
+        <p class="text-gray-400">Need help with an order? Reach out via Track Order or support.</p>
+      </div>
+    </div>
+    <div class="border-t border-gray-800 text-center py-4 text-xs text-gray-500">
+      © 2026 Sabana Mug Store. All Rights Reserved.
+    </div>
+  </footer>
+
+  {% block scripts %}{% endblock %}
 </body>
 </html>
-
