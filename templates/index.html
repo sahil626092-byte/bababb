@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ content.site_name }} - Premium Mugs</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
     <style>
         h1, h2, h3 { font-family: 'Playfair Display', serif; }
@@ -64,7 +63,7 @@
                     <p class="text-sm text-slate-500 mb-4">{{ p.description }}</p>
                     <div class="flex justify-between items-center mt-4 pt-4 border-t border-gray-100">
                         <span class="text-2xl font-bold text-slate-900">₹{{ p.price }}</span>
-                        <button onclick="payNow('{{ p.id }}')" class="btn-gold text-white px-6 py-2.5 rounded-lg text-sm font-bold">Buy Now</button>
+                        <a href="/checkout/{{ p.id }}" class="btn-gold text-white px-6 py-2.5 rounded-lg text-sm font-bold inline-block text-center">Buy Now</a>
                     </div>
                 </div>
             </div>
@@ -100,21 +99,5 @@
             &copy; 2024 {{ content.site_name }}. All Rights Reserved.
         </div>
     </footer>
-
-    <script>
-        const KEY_ID = "{{ key_id }}";
-        async function payNow(pid) {
-            const res = await fetch('/create-order', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({product_id: pid}) });
-            const data = await res.json();
-            if (data.error) { alert(data.error); return; }
-            const options = {
-                key: KEY_ID, amount: data.amount * 100, currency: "INR",
-                name: "{{ content.site_name }}", description: data.name, order_id: data.order_id,
-                handler: function (response) { window.location.href = "/success"; },
-                theme: { color: "#d4af37" }
-            };
-            new Razorpay(options).open();
-        }
-    </script>
 </body>
 </html>
