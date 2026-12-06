@@ -1,142 +1,101 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Admin - {{ settings.site_name }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-100 p-6">
-    <div class="max-w-7xl mx-auto space-y-6">
-        
-        <!-- Header -->
-        <div class="flex justify-between items-center bg-white p-4 rounded-xl shadow">
-            <h1 class="text-2xl font-bold">Admin Dashboard</h1>
-            <a href="/admin/logout" class="bg-red-500 text-white px-4 py-2 rounded">Logout</a>
-        </div>
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — {{ site.brand_name }}{% endblock %}
 
-        <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="bg-white p-6 rounded-xl shadow border-l-4 border-indigo-500">
-                <p class="text-slate-500 text-sm">Total Orders</p>
-                <h3 class="text-3xl font-bold">{{ stats.total_orders }}</h3>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow border-l-4 border-green-500">
-                <p class="text-slate-500 text-sm">Total Revenue</p>
-                <h3 class="text-3xl font-bold text-green-600">₹{{ stats.total_revenue }}</h3>
-            </div>
-            <div class="bg-white p-6 rounded-xl shadow border-l-4 border-blue-500">
-                <p class="text-slate-500 text-sm">Total Users</p>
-                <h3 class="text-3xl font-bold">{{ stats.total_users }}</h3>
-            </div>
-        </div>
-
-        <!-- Content Editor (Same as before) -->
-        <div class="bg-white p-6 rounded-xl shadow">
-            <h2 class="text-xl font-bold mb-4 text-indigo-600">Website Content Editor</h2>
-            <form method="POST" action="/admin/settings/update" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <input type="text" name="site_name" value="{{ settings.site_name }}" class="border p-2 rounded">
-                <input type="text" name="contact_email" value="{{ settings.contact_email }}" class="border p-2 rounded">
-                <button type="submit" class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-bold w-full col-span-2">Save Settings</button>
-            </form>
-        </div>
-
-        <!-- Add Product Section -->
-<div class="bg-white p-6 rounded-xl shadow">
-    <h2 class="text-xl font-bold mb-4 text-indigo-600">Add New Product</h2>
-    
-    <form method="POST" action="/admin/product/add" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        
-        <!-- Product Name -->
-        <div class="md:col-span-1">
-            <label class="block text-sm font-semibold mb-1">Product Name *</label>
-            <input type="text" name="name" placeholder="e.g. Magic Color Mug" class="w-full border p-2 rounded" required>
-        </div>
-        
-        <!-- Price -->
-        <div class="md:col-span-1">
-            <label class="block text-sm font-semibold mb-1">Price (₹) *</label>
-            <input type="number" step="0.01" name="price" placeholder="e.g. 499" class="w-full border p-2 rounded" required>
-        </div>
-        
-        <!-- Category -->
-        <div class="md:col-span-1">
-            <label class="block text-sm font-semibold mb-1">Category</label>
-            <select name="category" class="w-full border p-2 rounded">
-                <option value="General">General</option>
-                <option value="Coffee Mugs">Coffee Mugs</option>
-                <option value="Magic Mugs">Magic Mugs</option>
-                <option value="Personalized">Personalized</option>
-                <option value="Couple Mugs">Couple Mugs</option>
-            </select>
-        </div>
-        
-        <!-- Stock -->
-        <div class="md:col-span-1">
-            <label class="block text-sm font-semibold mb-1">Stock Quantity</label>
-            <input type="number" name="stock" value="10" min="0" class="w-full border p-2 rounded">
-        </div>
-        
-        <!-- Image URL -->
-        <div class="md:col-span-2">
-            <label class="block text-sm font-semibold mb-1">Image URL *</label>
-            <input type="url" name="image_url" id="imageUrl" placeholder="https://example.com/mug.jpg" class="w-full border p-2 rounded" required oninput="document.getElementById('imgPreview').src=this.value">
-            <p class="text-xs text-gray-500 mt-1">Tip: Unsplash ya Imgur se image ka direct link paste karein.</p>
-        </div>
-        
-        <!-- Image Preview -->
-        <div class="md:col-span-2 flex justify-center">
-            <img id="imgPreview" src="https://via.placeholder.com/200x200?text=Image+Preview" class="w-48 h-48 object-cover rounded-lg border border-gray-200">
-        </div>
-        
-        <!-- Description -->
-        <div class="md:col-span-2">
-            <label class="block text-sm font-semibold mb-1">Description</label>
-            <textarea name="description" rows="3" placeholder="Product details..." class="w-full border p-2 rounded"></textarea>
-        </div>
-        
-        <!-- Submit -->
-        <div class="md:col-span-2">
-            <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700 transition">
-                ➕ Add Product
-            </button>
-        </div>
-    </form>
-</div>
-        <!-- Orders Table -->
-        <div class="bg-white p-6 rounded-xl shadow">
-            <h2 class="text-xl font-bold mb-4">Manage Orders</h2>
-            <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50">
-                    <tr>
-                        <th class="p-2">Order ID</th>
-                        <th class="p-2">Name</th>
-                        <th class="p-2">Amount</th>
-                        <th class="p-2">Status</th>
-                        <th class="p-2">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for o in orders %}
-                    <tr class="border-b">
-                        <td class="p-2 font-bold">{{ o.order_id }}</td>
-                        <td class="p-2">{{ o.customer_name }}<br><span class="text-xs text-slate-500">{{ o.customer_phone }}</span></td>
-                        <td class="p-2">₹{{ o.total_amount }}</td>
-                        <td class="p-2"><span class="font-semibold">{{ o.status }}</span></td>
-                        <td class="p-2">
-                            <form method="POST" action="/admin/order/update/{{ o.order_id }}" class="flex gap-2">
-                                <select name="status" class="border p-1 rounded text-xs">
-                                    <option value="Pending" {% if o.status == 'Pending' %}selected{% endif %}>Pending</option>
-                                    <option value="Shipped" {% if o.status == 'Shipped' %}selected{% endif %}>Shipped</option>
-                                    <option value="Delivered" {% if o.status == 'Delivered' %}selected{% endif %}>Delivered</option>
-                                </select>
-                                <button type="submit" class="bg-indigo-600 text-white px-2 py-1 rounded text-xs">Update</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+  <div class="flex flex-wrap justify-between items-center gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900">Store Admin Panel</h1>
+      <p class="text-sm text-gray-500">Manage products, orders, and every text on your website.</p>
     </div>
-</body>
-</html>
+    <a href="/" class="px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-semibold">View Live Store</a>
+  </div>
+
+  <!-- 1. Add New Mug -->
+  <section class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs">
+    <h2 class="text-lg font-bold text-gray-900 mb-4">+ Add New Coffee Mug</h2>
+    <form action="/admin/product/add" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+      <input type="text" name="name" placeholder="Mug Name *" required class="border rounded-lg px-3 py-2" />
+      <input type="number" step="1" name="price" placeholder="Selling Price (₹) *" required class="border rounded-lg px-3 py-2" />
+      <input type="number" step="1" name="original_price" placeholder="MRP / Cut Price (₹)" class="border rounded-lg px-3 py-2" />
+      <input type="text" name="badge" placeholder="Badge (e.g. Bestseller)" value="Bestseller" class="border rounded-lg px-3 py-2" />
+      <input type="url" name="image_url" placeholder="Direct Image URL (https://...)" class="border rounded-lg px-3 py-2 sm:col-span-2" />
+      <textarea name="description" rows="2" placeholder="Mug description..." class="border rounded-lg px-3 py-2 sm:col-span-2 lg:col-span-3"></textarea>
+      <button type="submit" class="bg-amber-700 hover:bg-amber-800 text-white font-bold py-2.5 px-6 rounded-lg w-fit">
+        Add Product
+      </button>
+    </form>
+  </section>
+
+  <!-- 2. Manage Existing Mugs -->
+  <section class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs space-y-4">
+    <h2 class="text-lg font-bold text-gray-900">Manage Mugs ({{ products|length }})</h2>
+    <div class="space-y-4">
+      {% for p in products %}
+        <div class="border rounded-xl p-4 bg-gray-50/60">
+          <form action="/admin/product/edit/{{ p.id }}" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+            <input type="text" name="name" value="{{ p.name }}" class="border rounded-lg px-3 py-1.5 bg-white font-semibold" />
+            <input type="number" name="price" value="{{ '%.0f'|format(p.price) }}" class="border rounded-lg px-3 py-1.5 bg-white" />
+            <input type="number" name="original_price" value="{{ '%.0f'|format(p.original_price) if p.original_price else '' }}" placeholder="MRP" class="border rounded-lg px-3 py-1.5 bg-white" />
+            <input type="text" name="badge" value="{{ p.badge or '' }}" placeholder="Badge" class="border rounded-lg px-3 py-1.5 bg-white" />
+            <input type="text" name="image_url" value="{{ p.image_url or '' }}" placeholder="Image URL" class="border rounded-lg px-3 py-1.5 bg-white sm:col-span-2" />
+            <input type="text" name="description" value="{{ p.description or '' }}" placeholder="Description" class="border rounded-lg px-3 py-1.5 bg-white sm:col-span-2" />
+            <div class="flex gap-2 sm:col-span-2 lg:col-span-4">
+              <button type="submit" class="bg-green-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold">Save Changes</button>
+            </div>
+          </form>
+          <form action="/admin/product/delete/{{ p.id }}" method="POST" class="mt-2" onsubmit="return confirm('Delete this mug?')">
+            <button type="submit" class="text-xs text-red-600 font-semibold hover:underline">Delete Product</button>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 3. Customer Orders -->
+  <section class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs space-y-4">
+    <h2 class="text-lg font-bold text-gray-900">Customer Orders ({{ orders|length }})</h2>
+    {% if orders %}
+      <div class="space-y-3">
+        {% for o in orders %}
+          <div class="border rounded-xl p-4 flex flex-col sm:flex-row justify-between gap-4 text-sm">
+            <div class="space-y-1">
+              <div class="font-bold text-amber-800">#{{ o.order_number }} — {{ o.customer_name }} ({{ o.mobile }})</div>
+              <div class="text-gray-700">{{ o.items_summary }} | <strong>₹{{ "%.0f"|format(o.total_amount) }}</strong> ({{ o.payment_method }})</div>
+              <div class="text-xs text-gray-500">{{ o.address }}, {{ o.city }} - {{ o.pincode }}</div>
+            </div>
+            <form action="/admin/order/status/{{ o.id }}" method="POST" class="flex items-center gap-2 h-fit">
+              <select name="status" class="border rounded-lg px-2.5 py-1.5 text-xs font-semibold">
+                {% for st in ['Confirmed', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'] %}
+                  <option value="{{ st }}" {% if o.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="bg-gray-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">Update</button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-sm text-gray-500">No orders placed yet.</p>
+    {% endif %}
+  </section>
+
+  <!-- 4. Edit Website Texts & Banners -->
+  <section class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs">
+    <h2 class="text-lg font-bold text-gray-900 mb-4">Edit Website Texts &amp; Hero Banners</h2>
+    <form action="/admin/settings" method="POST" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+      {% for key, val in site.items() %}
+        <div>
+          <label class="block text-xs font-bold uppercase text-gray-500 mb-1">{{ key.replace('_', ' ') }}</label>
+          <input type="text" name="{{ key }}" value="{{ val }}" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+      {% endfor %}
+      <div class="md:col-span-2">
+        <button type="submit" class="bg-amber-700 hover:bg-amber-800 text-white font-bold px-6 py-2.5 rounded-lg">
+          Save All Website Texts
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
