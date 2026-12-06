@@ -13,6 +13,20 @@ load_dotenv()
 # 🚀 1. APP CONFIGURATION & SECURITY
 # =========================================================
 app = Flask(__name__)
+# =========================================================
+# 🌐 13. GLOBAL CONTEXT PROCESSOR (Cart Badge & User Info)
+# =========================================================
+@app.context_processor
+def inject_global_data():
+    # Calculate total items in cart
+    cart = session.get('cart', {})
+    cart_count = sum(cart.values()) if cart else 0
+    
+    return dict(
+        global_cart_count=cart_count,
+        current_user=session.get('user_name'),
+        site_name_global=get_setting("site_name")
+    )
 # Production me secret key env variable se aani chahiye
 app.secret_key = os.environ.get("SECRET_KEY", "baba_sabana_mug_store_secret_key_2024")
 app.config['SESSION_COOKIE_SECURE'] = False # True karein agar HTTPS par deploy karein
