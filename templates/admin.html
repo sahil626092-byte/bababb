@@ -65,3 +65,21 @@
     </div>
 </body>
 </html>
+<div class="bg-white p-6 rounded-xl shadow mt-6">
+    <h2 class="text-xl font-bold mb-4 text-green-600">Customer Orders</h2>
+    <table class="w-full text-left text-sm">
+        <thead><tr class="border-b bg-gray-100"><th class="p-2">Order ID</th><th class="p-2">Name</th><th class="p-2">Phone</th><th class="p-2">Address</th><th class="p-2">Product</th><th class="p-2">Amount</th></tr></thead>
+        <tbody>
+            {% for o in orders %}
+            <tr class="border-b">
+                <td class="p-2">{{ o.order_id }}</td>
+                <td class="p-2 font-bold">{{ o.customer_name }}</td>
+                <td class="p-2">{{ o.customer_phone }}</td>
+                <td class="p-2 text-gray-600">{{ o.customer_address }}</td>
+                <td class="p-2">{{ o.product_details }}</td>
+                <td class="p-2 font-bold text-green-600">₹{{ o.amount }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
