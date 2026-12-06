@@ -1,30 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Track Order - {{ site_name }}{% endblock %}
+{% block title %}Track Order — {{ site.brand_name }}{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 py-10">
-    <h1 class="text-3xl font-bold text-center mb-8">Track Your Order</h1>
-    
-    <div class="bg-white p-6 rounded-xl shadow border mb-8">
-        <form method="POST" class="flex gap-3">
-            <input type="tel" name="phone" required maxlength="10" placeholder="Enter 10-digit phone number" class="flex-grow border p-3 rounded-lg">
-            <button type="submit" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-bold">Track</button>
-        </form>
-    </div>
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+  <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">Track Your Order</h1>
+  <p class="text-sm text-gray-500 mb-6">Enter your Order ID (e.g., SAB123456) or registered mobile number.</p>
 
-    {% if orders is not none %}
-        {% for order in orders %}
-        <div class="bg-white rounded-xl shadow border mb-4">
-            <div class="bg-slate-50 p-4 border-b flex justify-between">
-                <span class="font-bold">{{ order.order_id }}</span>
-                <span class="text-indigo-600 font-bold">{{ order.status }}</span>
-            </div>
-            <div class="p-4">
-                <p class="text-sm text-slate-600">Total: ₹{{ order.total_amount }}</p>
-                <p class="text-sm text-slate-600">Deliver to: {{ order.customer_address }}</p>
-            </div>
+  <form method="POST" class="flex gap-2 mb-8">
+    <input type="text" name="query" value="{{ query }}" placeholder="Order ID or Mobile Number" required
+      class="flex-grow border border-gray-300 rounded-xl px-4 py-3 text-sm bg-white" />
+    <button type="submit" class="bg-amber-700 hover:bg-amber-800 text-white font-semibold px-6 py-3 rounded-xl text-sm">
+      Track
+    </button>
+  </form>
+
+  {% if orders %}
+    <div class="space-y-4">
+      {% for o in orders %}
+        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs space-y-2">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <span class="font-extrabold text-amber-800">Order #{{ o.order_number }}</span>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800">{{ o.status }}</span>
+          </div>
+          <p class="text-sm text-gray-700"><strong>Items:</strong> {{ o.items_summary }}</p>
+          <p class="text-sm text-gray-600"><strong>Deliver to:</strong> {{ o.customer_name }}, {{ o.address }}, {{ o.city }} - {{ o.pincode }}</p>
+          <div class="flex justify-between text-xs text-gray-500 pt-2 border-t">
+            <span>Payment: {{ o.payment_method }}</span>
+            <span class="font-bold text-gray-900 text-sm">Total: ₹{{ "%.0f"|format(o.total_amount) }}</span>
+          </div>
         </div>
-        {% endfor %}
-    {% endif %}
+      {% endfor %}
+    </div>
+  {% elif query %}
+    <div class="bg-white p-6 rounded-2xl border border-gray-100 text-center text-sm text-gray-600">
+      No order found for "{{ query }}". Please check your Order ID or mobile number.
+    </div>
+  {% endif %}
 </div>
 {% endblock %}
