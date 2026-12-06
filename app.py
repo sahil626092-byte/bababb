@@ -35,6 +35,9 @@ def set_setting(key, value):
         con.commit()
     finally: con.close()
 
+# =========================================================
+# 🗄️ DATABASE INITIALIZATION (App start hote hi chalega)
+# =========================================================
 def init_db():
     con = db()
     try:
@@ -44,8 +47,10 @@ def init_db():
         con.execute("""CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)""")
         con.execute("""CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY, username TEXT UNIQUE, password TEXT)""")
         
+        # Default Admin
         con.execute("INSERT OR IGNORE INTO admin(id, username, password) VALUES(1, 'admin', ?)", (generate_password_hash("admin123"),))
         
+        # Default Content Settings
         defaults = {
             "site_name": "SABANA MUG STORE",
             "hero_badge": "✦ PREMIUM COLLECTION ✦",
@@ -64,12 +69,17 @@ def init_db():
         for k, v in defaults.items():
             con.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v))
             
+        # Default Product (Agar koi product nahi hai)
         cur = con.execute("SELECT COUNT(*) c FROM products").fetchone()
         if cur["c"] == 0:
             con.execute("INSERT INTO products(name, price, description, image_url) VALUES(?, ?, ?, ?)", 
                         ("Magic Color Mug", 499, "Add hot water and watch the magic happen.", "https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=600&q=80"))
         con.commit()
     finally: con.close()
+
+# App start hote hi Database initialize karein (Gunicorn ke liye zaroori hai)
+with app.app_context():
+    init_db()
 
 # =========================================================
 # 🏠 PUBLIC ROUTES
@@ -167,5 +177,4 @@ def update_settings():
     return redirect(url_for('admin_dashboard'))
 
 if __name__ == '__main__':
-    init_db()
     app.run(debug=True)
