@@ -80,62 +80,135 @@ with app.app_context():
     init_db()
 
 # =========================================================
-# 🏠 PUBLIC ROUTES (Flipkart Flow)
+# 🏠 PUBLIC ROUTES
 # =========================================================
 @app.route('/')
 def home():
+    query = request.args.get('q', '')
     con = db()
-    products = con.execute("SELECT * FROM products WHERE enabled=1").fetchall()
+    if query:
+        products = con.execute("SELECT * FROM products WHERE (name LIKE ? OR description LIKE ?) AND enabled=1", (f'%{query}%', f'%{query}%')).fetchall()
+    else:
+        products = con.execute("SELECT * FROM products WHERE enabled=1").fetchall()
     con.close()
     content = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
-    return render_template('index.html', products=products, content=content, key_id=RAZORPAY_KEY_ID)
+    return render_template('index.html', products=products, content=content, key_id=RAZORPAY_KEY_ID, query=query)
 
-# Checkout Page (Address lene ke liye)
-@app.route('/checkout/<int:pid>')
-def checkout(pid):
+# --- CART SYSTEM ---
+@app.route('/add-to-cart/<int:pid>')
+def add_to_cart(pid):
+    cart = session.get('cart', {})
+    cart[str(pid)] = cart.get(str(pid), 0) + 1
+    session['cart'] = cart
+    flash("Item added to cart!")
+    return redirect(url_for('cart'))
+
+@app.route('/cart')
+def cart():
+    cart_data = session.get('cart', {})
     con = db()
-    product = con.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone()
+    items = []
+    total = 0
+    for pid_str, qty in cart_data.items():
+        p = con.execute("SELECT * FROM products WHERE id=?", (int(pid_str),)).fetchone()
+        if p:
+            items.append({"product": p, "qty": qty, "subtotal": p['price'] * qty})
+            total += p['price'] * qty
     con.close()
-    if not product: return "Product not found", 404
-    return render_template('checkout.html', product=product, key_id=RAZORPAY_KEY_ID, site_name=get_setting("site_name"))
+    return render_template('cart.html', items=items, total=total, site_name=get_setting("site_name"))
 
-# Order Process & Payment
+@app.route('/remove-from-cart/<int:pid>')
+def remove_from_cart(pid):
+    cart = session.get('cart', {})
+    if str(pid) in cart: del cart[str(pid)]
+    session['cart'] = cart
+    return redirect(url_for('cart'))
+
+@app.route('/update-cart', methods=['POST'])
+def update_cart():
+    data = request.get_json()
+    cart = session.get('cart', {})
+    pid, qty = data.get('pid'), data.get('qty')
+    if qty > 0: cart[str(pid)] = int(qty)
+    else: cart.pop(str(pid), None)
+    session['cart'] = cart
+    return jsonify({"success": True})
+
+# --- CHECKOUT & ORDER ---
+@app.route('/checkout')
+def checkout():
+    cart_data = session.get('cart', {})
+    if not cart_data: return redirect(url_for('cart'))
+    con = db()
+    items = []
+    total = 0
+    for pid_str, qty in cart_data.items():
+        p = con.execute("SELECT * FROM products WHERE id=?", (int(pid_str),)).fetchone()
+        if p:
+            items.append({"product": p, "qty": qty, "subtotal": p['price'] * qty})
+            total += p['price'] * qty
+    con.close()
+    return render_template('checkout.html', items=items, total=total, key_id=RAZORPAY_KEY_ID, site_name=get_setting("site_name"), contact_email=get_setting("contact_email"))
+
 @app.route('/process-order', methods=['POST'])
 def process_order():
     data = request.get_json()
-    pid = data.get('product_id')
-    name = data.get('name')
-    phone = data.get('phone')
-    address = data.get('address')
+    name, phone, email, address = data.get('name'), data.get('phone'), data.get('email'), data.get('address')
+    payment_method = data.get('payment_method', 'Razorpay')
+    cart_data = session.get('cart', {})
+    if not cart_data: return jsonify({"error": "Cart is empty"}), 400
     
     con = db()
-    product = con.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone()
+    product_names = []
+    total = 0
+    for pid_str, qty in cart_data.items():
+        p = con.execute("SELECT * FROM products WHERE id=?", (int(pid_str),)).fetchone()
+        if p:
+            product_names.append(f"{p['name']} x{qty}")
+            total += p['price'] * qty
     con.close()
-    if not product: return jsonify({"error": "Product not found"}), 400
+    
+    details = ", ".join(product_names)
     
     try:
-        order = client.order.create({
-            "amount": int(product["price"] * 100), "currency": "INR", "receipt": f"order_{pid}",
-            "notes": {"product_name": product["name"], "phone": phone}
-        })
-        
-        con = db()
-        con.execute("INSERT INTO orders(order_id, customer_name, customer_phone, customer_address, product_details, amount, status, created_at) VALUES(?,?,?,?,?,?,?,?)",
-                    (order['id'], name, phone, address, product['name'], product['price'], 'pending', datetime.now().isoformat()))
-        con.commit()
-        con.close()
-        
-        return jsonify({"order_id": order["id"], "amount": product["price"], "name": product["name"]})
+        if payment_method == 'COD':
+            order_id = f"COD_{int(datetime.now().timestamp())}"
+            con = db()
+            con.execute("INSERT INTO orders(order_id, customer_name, customer_phone, customer_address, product_details, amount, status, created_at) VALUES(?,?,?,?,?,?,?,?)",
+                        (order_id, name, phone, address, details, total, 'COD Pending', datetime.now().isoformat()))
+            con.commit(); con.close()
+            session['cart'] = {}
+            return jsonify({"success": True, "message": "COD Order Placed"})
+        else:
+            order = client.order.create({"amount": int(total * 100), "currency": "INR", "receipt": f"order_{int(datetime.now().timestamp())}", "notes": {"phone": phone}})
+            con = db()
+            con.execute("INSERT INTO orders(order_id, customer_name, customer_phone, customer_address, product_details, amount, status, created_at) VALUES(?,?,?,?,?,?,?,?)",
+                        (order['id'], name, phone, address, details, total, 'pending', datetime.now().isoformat()))
+            con.commit(); con.close()
+            session['cart'] = {}
+            return jsonify({"order_id": order["id"], "amount": total})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/success')
 def success(): return render_template('success.html', site_name=get_setting("site_name"))
 
+# --- TRACK ORDER ---
+@app.route('/track-order')
+def track_order(): return render_template('track_order.html', site_name=get_setting("site_name"), orders=None)
+
+@app.route('/track-order/result', methods=['POST'])
+def track_order_result():
+    phone = request.form.get('phone')
+    con = db()
+    orders = con.execute("SELECT * FROM orders WHERE customer_phone=? ORDER BY id DESC", (phone,)).fetchall()
+    con.close()
+    return render_template('track_order.html', site_name=get_setting("site_name"), orders=orders, phone=phone)
+
+# --- POLICIES ---
 @app.route('/policy/<policy_type>')
 def policy(policy_type):
-    return render_template('policies.html', type=policy_type, site_name=get_setting("site_name"),
-                           email=get_setting("contact_email"), phone=get_setting("contact_phone"), address=get_setting("contact_address"))
+    return render_template('policies.html', type=policy_type, site_name=get_setting("site_name"), email=get_setting("contact_email"), phone=get_setting("contact_phone"), address=get_setting("contact_address"))
 
 # =========================================================
 # 🔐 ADMIN ROUTES
@@ -169,6 +242,7 @@ def admin_dashboard():
     settings = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
     return render_template('admin.html', products=products, orders=orders, settings=settings)
 
+# --- ADMIN PRODUCT EDIT ---
 @app.route('/admin/product/add', methods=['POST'])
 def add_product():
     if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
@@ -179,11 +253,32 @@ def add_product():
     flash("Product added successfully!")
     return redirect(url_for('admin_dashboard'))
 
+@app.route('/admin/product/edit/<int:pid>', methods=['POST'])
+def edit_product(pid):
+    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
+    con = db()
+    con.execute("UPDATE products SET name=?, price=?, description=?, image_url=? WHERE id=?",
+                (request.form.get('name'), float(request.form.get('price')), request.form.get('description'), request.form.get('image_url'), pid))
+    con.commit(); con.close()
+    flash("Product updated!")
+    return redirect(url_for('admin_dashboard'))
+
 @app.route('/admin/product/delete/<int:pid>')
 def delete_product(pid):
     if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
     con = db(); con.execute("DELETE FROM products WHERE id=?", (pid,)); con.commit(); con.close()
     flash("Product deleted!")
+    return redirect(url_for('admin_dashboard'))
+
+# --- ADMIN ORDER STATUS UPDATE ---
+@app.route('/admin/order/update/<int:oid>', methods=['POST'])
+def update_order_status(oid):
+    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
+    new_status = request.form.get('status')
+    con = db()
+    con.execute("UPDATE orders SET status=? WHERE id=?", (new_status, oid))
+    con.commit(); con.close()
+    flash("Order status updated!")
     return redirect(url_for('admin_dashboard'))
 
 @app.route('/admin/settings/update', methods=['POST'])
