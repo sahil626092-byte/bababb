@@ -808,69 +808,31 @@ def admin_dashboard():
 def admin_add_product():
     if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
     
-    name = request.form.get('name')
+    name = request.form.get('name', '').strip()
     price = float(request.form.get('price', 0))
-    description = request.form.get('description')
-    image_url = request.form.get('image_url')
-    category = request.form.get('category', 'General')
+    description = request.form.get('description', '').strip()
+    image_url = request.form.get('image_url', '').strip()
+    category = request.form.get('category', 'General').strip()
+    stock = int(request.form.get('stock', 10))
+    
+    # Validation
+    if not name or not price or not image_url:
+        flash("Name, Price, and Image URL are required.", "danger")
+        return redirect(url_for('admin_dashboard'))
     
     con = get_db()
     if con:
         try:
-            con.execute("INSERT INTO products (name, price, description, image_url, category, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                        (name, price, description, image_url, category, datetime.now().isoformat()))
+            con.execute("""INSERT INTO products 
+                          (name, price, description, image_url, category, stock, created_at) 
+                          VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (name, price, description, image_url, category, stock, datetime.now().isoformat()))
             con.commit()
-            flash("Product added successfully!", "success")
+            flash(f"Product '{name}' added successfully!", "success")
         except Exception as e:
+            print(f"Add Product Error: {e}")
             flash("Error adding product.", "danger")
         finally:
             close_db(con)
             
-    return redirect(url_for('admin_dashboard'))
-
-@app.route('/admin/product/delete/<int:pid>')
-def admin_delete_product(pid):
-    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
-    
-    con = get_db()
-    if con:
-        try:
-            con.execute("DELETE FROM products WHERE id=?", (pid,))
-            con.commit()
-            flash("Product deleted.", "success")
-        except Exception as e:
-            flash("Error deleting product.", "danger")
-        finally:
-            close_db(con)
-            
-    return redirect(url_for('admin_dashboard'))
-
-# --- ADMIN ORDER MANAGEMENT ---
-@app.route('/admin/order/update/<string:order_id>', methods=['POST'])
-def admin_update_order(order_id):
-    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
-    
-    new_status = request.form.get('status')
-    con = get_db()
-    if con:
-        try:
-            con.execute("UPDATE orders SET status=? WHERE order_id=?", (new_status, order_id))
-            con.commit()
-            flash(f"Order {order_id} marked as {new_status}.", "success")
-        except Exception as e:
-            flash("Error updating order status.", "danger")
-        finally:
-            close_db(con)
-            
-    return redirect(url_for('admin_dashboard'))
-
-@app.route('/admin/settings/update', methods=['POST'])
-def admin_update_settings():
-    if not session.get('admin_logged_in'): return redirect(url_for('admin_login'))
-    
-    for key in request.form.keys():
-        if key in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]:
-            set_setting(key, request.form.get(key))
-            
-    flash("Website Content Updated Successfully!", "success")
     return redirect(url_for('admin_dashboard'))
