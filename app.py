@@ -1,19 +1,27 @@
 import os
+import sys
+import types
 import uuid
 from flask import Flask, request, redirect, url_for, render_template_string, session, jsonify
+
+# Python 3.13 compatibility fix for razorpay
+if "pkg_resources" not in sys.modules:
+    pkg_mod = types.ModuleType("pkg_resources")
+    pkg_mod.get_distribution = lambda name: types.SimpleNamespace(version="1.4.2")
+    sys.modules["pkg_resources"] = pkg_mod
+
 import razorpay
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "sabana-mug-store-key-2026")
+app.secret_key = os.environ.get("SECRET_KEY", "sabana_mug_store_secret_2026")
 
-# Owner mode unlock secret
+# Owner mode unlock secret (?owner=sabana2026)
 OWNER_SECRET_KEY = os.environ.get("OWNER_KEY", "sabana2026")
 
-# Razorpay keys (आप चाहें तो Environment Variables में डालें या नीचे सीधे रखें)
-RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "rzp_test_YourKeyIdHere")
-RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "YourKeySecretHere")
+# Aapki Razorpay Test Keys
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "rzp_test_U8JCIxfDCcwkw0")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "ePy6JR6aN299EU83Gqfh38JG")
 
-# In-memory store (Railway restart होने पर डिफ़ॉल्ट मग्स लोड होंगे; चाहें तो और ऐड करें)
 PRODUCTS = [
     {
         "id": "mug-1",
@@ -338,7 +346,7 @@ HTML_TEMPLATE = """
       });
       const data = await res.json();
       if (!res.ok || !data.order_id) {
-        alert(data.error || "Could not start Razorpay payment. Check Razorpay Key ID & Secret.");
+        alert(data.error || "Could not start Razorpay payment.");
         return;
       }
 
@@ -387,7 +395,6 @@ HTML_TEMPLATE = """
 
 @app.route("/")
 def home():
-    # URL में ?owner=sabana2026 खोलने पर सीधे Owner Edit Mode ऑन हो जाएगा
     owner_param = request.args.get("owner")
     if owner_param and owner_param == OWNER_SECRET_KEY:
         session["is_owner"] = True
@@ -493,7 +500,7 @@ def create_razorpay_order():
     try:
         client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
         rzp_order = client.order.create({
-            "amount": int(total * 100),  # paise में
+            "amount": int(total * 100),
             "currency": "INR",
             "payment_capture": 1
         })
