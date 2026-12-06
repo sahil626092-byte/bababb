@@ -1,1 +1,20 @@
-
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 flex items-center justify-center h-screen">
+    <div class="bg-white p-8 rounded-xl shadow-2xl w-96">
+        <div class="text-center mb-6">
+            <span class="text-5xl">☕</span>
+            <h2 class="text-2xl font-bold text-slate-800 mt-2">Admin Login</h2>
+        </div>
+        <form method="POST">
+            <input type="text" name="username" placeholder="Username" class="w-full p-3 mb-4 border rounded-lg" required>
+            <input type="password" name="password" placeholder="Password" class="w-full p-3 mb-6 border rounded-lg" required>
+            <button type="submit" class="w-full bg-indigo-600 text-white p-3 rounded-lg font-bold">Login</button>
+        </form>
+    </div>
+</body>
+</html>
