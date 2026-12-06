@@ -7,11 +7,11 @@ from models import db, User, Product, Order, SiteSetting
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "sabana-mug-store-secret-2026")
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///sabana_store.db")
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///sabana_store_v2.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
-# अपना एडमिन मोबाइल नंबर यहाँ सेट करें
 ADMIN_MOBILE = os.environ.get("ADMIN_MOBILE", "9999999999")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
 db.init_app(app)
 login_manager = LoginManager(app)
@@ -29,21 +29,37 @@ DEFAULT_SETTINGS = {
     "slide2_title": "Artisan Glazes & Bold Designs",
     "slide2_subtitle": "Limited batch stoneware and matte finishes crafted for coffee & tea lovers.",
     "slide2_image": "https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=1400&q=80",
+    "products_heading": "Featured Coffee & Tea Mugs",
+    "products_subheading": "Choose quantity and order directly with instant confirmation.",
     "trust_heading": "Why 10,000+ Coffee Lovers Trust Sabana",
+    "trust_card1_title": "High-Fired Ceramic Strength",
+    "trust_card1_desc": "Every mug is kiln-fired at 1250°C so your coffee stays hot longer without cracking or staining.",
+    "trust_card2_title": "3-Layer Foam Drop Protection",
+    "trust_card2_desc": "Shipped in custom shock-proof boxes. Free replacement within 48 hours if damaged.",
+    "trust_card3_title": "Real-Time Order Tracking",
+    "trust_card3_desc": "Track your parcel anytime using your Order ID or mobile number with full transparency.",
     "footer_about": "Elevate your daily coffee & tea ritual with handcrafted, food-safe ceramic mugs.",
     "support_phone": "+91 98765 43210",
+    "support_email": "support@sanamugstore.store",
+    "whatsapp_number": "919876543210",
 }
 
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    try:
+        return db.session.get(User, int(user_id))
+    except Exception:
+        return None
 
 
 def get_settings():
     settings = dict(DEFAULT_SETTINGS)
-    for row in SiteSetting.query.all():
-        settings[row.key] = row.value
+    try:
+        for row in SiteSetting.query.all():
+            settings[row.key] = row.value
+    except Exception:
+        pass
     return settings
 
 
@@ -62,38 +78,10 @@ def inject_globals():
 
 
 def seed_initial_data():
+    db.create_all()
     for k, v in DEFAULT_SETTINGS.items():
         if not SiteSetting.query.filter_by(key=k).first():
             db.session.add(SiteSetting(key=k, value=v))
-
-    if Product.query.count() == 0:
-        sample_products = [
-            Product(
-                name="Classic Matte Espresso Mug (350ml)",
-                price=499,
-                original_price=799,
-                badge="Bestseller",
-                image_url="https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=800&q=80",
-                description="Ergonomic matte ceramic mug with heat-retaining thick walls and comfortable grip.",
-            ),
-            Product(
-                name="Artisan Speckled Stoneware Mug",
-                price=649,
-                original_price=999,
-                badge="Trending",
-                image_url="https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=800&q=80",
-                description="Hand-glazed speckled stoneware finish. Microwave & dishwasher safe.",
-            ),
-            Product(
-                name="Royal Amber Tea & Coffee Mug",
-                price=549,
-                original_price=849,
-                badge="New Arrival",
-                image_url="https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=800&q=80",
-                description="Rich warm-toned ceramic mug designed for long morning conversations.",
-            ),
-        ]
-        db.session.add_all(sample_products)
 
     admin = User.query.filter_by(mobile=ADMIN_MOBILE).first()
     if not admin:
@@ -105,7 +93,6 @@ def seed_initial_data():
 
 
 with app.app_context():
-    db.create_all()
     seed_initial_data()
 
 
@@ -241,13 +228,23 @@ def track_order():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    step = session.get("otp_step", "mobile")
-    pending_mobile = session.get("pending_mobile", "")
-    demo_otp = session.get("pending_otp", "")
-
     if request.method == "POST":
         action = request.form.get("action")
-        if action == "send_otp":
+        if action == "admin_pass":
+            pwd = request.form.get("password", "").strip()
+            if pwd == ADMIN_PASSWORD:
+                admin = User.query.filter_by(mobile=ADMIN_MOBILE).first()
+                if not admin:
+                    admin = User(mobile=ADMIN_MOBILE, name="Store Admin", is_admin=True)
+                    db.session.add(admin)
+                    db.session.commit()
+                login_user(admin)
+                flash("Welcome to Full Editable Admin Panel!", "success")
+                return redirect(url_for("admin_dashboard"))
+            flash("Wrong Admin Password.", "error")
+            return redirect(url_for("login"))
+
+        elif action == "send_otp":
             mobile = request.form.get("mobile", "").strip()
             if len(mobile) < 10:
                 flash("Please enter a valid 10-digit mobile number.", "error")
@@ -256,7 +253,7 @@ def login():
             session["pending_mobile"] = mobile
             session["pending_otp"] = otp
             session["otp_step"] = "verify"
-            flash(f"OTP sent to {mobile}. (Demo OTP: {otp})", "success")
+            flash(f"OTP sent to {mobile}. (OTP: {otp})", "success")
             return redirect(url_for("login"))
 
         elif action == "verify_otp":
@@ -271,18 +268,21 @@ def login():
                 login_user(user)
                 session.pop("otp_step", None)
                 session.pop("pending_otp", None)
-                flash("Logged in successfully!", "success")
                 return redirect(url_for("admin_dashboard") if user.is_admin else url_for("index"))
-            else:
-                flash("Invalid OTP. Please try again.", "error")
-                return redirect(url_for("login"))
+            flash("Invalid OTP.", "error")
+            return redirect(url_for("login"))
 
         elif action == "reset":
             session.pop("otp_step", None)
             session.pop("pending_otp", None)
             return redirect(url_for("login"))
 
-    return render_template("login.html", step=step, pending_mobile=pending_mobile, demo_otp=demo_otp)
+    return render_template(
+        "login.html",
+        step=session.get("otp_step", "mobile"),
+        pending_mobile=session.get("pending_mobile", ""),
+        demo_otp=session.get("pending_otp", ""),
+    )
 
 
 @app.route("/logout")
@@ -297,8 +297,8 @@ def logout():
 @login_required
 def admin_dashboard():
     if not current_user.is_admin:
-        flash("Admin access required.", "error")
-        return redirect(url_for("index"))
+        flash("Admin login required.", "error")
+        return redirect(url_for("login"))
     products = Product.query.order_by(Product.id.desc()).all()
     orders = Order.query.order_by(Order.id.desc()).all()
     return render_template("admin.html", products=products, orders=orders)
@@ -317,7 +317,7 @@ def admin_save_settings():
             else:
                 db.session.add(SiteSetting(key=key, value=request.form[key]))
     db.session.commit()
-    flash("Website content updated!", "success")
+    flash("All website texts & settings saved!", "success")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -330,7 +330,7 @@ def admin_add_product():
     price = float(request.form.get("price", 0) or 0)
     orig = request.form.get("original_price", "").strip()
     original_price = float(orig) if orig else None
-    badge = request.form.get("badge", "Bestseller").strip()
+    badge = request.form.get("badge", "").strip()
     image_url = request.form.get("image_url", "").strip()
     description = request.form.get("description", "").strip()
 
@@ -362,7 +362,7 @@ def admin_edit_product(product_id):
     p.image_url = request.form.get("image_url", p.image_url).strip()
     p.description = request.form.get("description", p.description).strip()
     db.session.commit()
-    flash("Product updated!", "success")
+    flash("Mug updated!", "success")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -375,6 +375,17 @@ def admin_delete_product(product_id):
     db.session.delete(p)
     db.session.commit()
     flash("Product deleted.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/products/clear-all", methods=["POST"])
+@login_required
+def admin_clear_products():
+    if not current_user.is_admin:
+        return redirect(url_for("index"))
+    Product.query.delete()
+    db.session.commit()
+    flash("All products removed!", "success")
     return redirect(url_for("admin_dashboard"))
 
 
