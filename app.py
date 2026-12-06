@@ -90,83 +90,42 @@ def home():
     content = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
     return render_template('index.html', products=products, content=content, key_id=RAZORPAY_KEY_ID)
 
-# --- CART LOGIC ---
-@app.route('/add-to-cart/<int:pid>')
-def add_to_cart(pid):
-    cart = session.get('cart', [])
-    if pid not in cart:
-        cart.append(pid)
-    session['cart'] = cart
-    flash("Item added to cart!")
-    return redirect(url_for('home'))
-
-@app.route('/cart')
-def cart():
-    cart_ids = session.get('cart', [])
+# Checkout Page (Address lene ke liye)
+@app.route('/checkout/<int:pid>')
+def checkout(pid):
     con = db()
-    products = []
-    total = 0
-    if cart_ids:
-        placeholders = ','.join('?' for _ in cart_ids)
-        products = con.execute(f"SELECT * FROM products WHERE id IN ({placeholders})", cart_ids).fetchall()
-        total = sum(p['price'] for p in products)
+    product = con.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone()
     con.close()
-    return render_template('cart.html', products=products, total=total, site_name=get_setting("site_name"))
+    if not product: return "Product not found", 404
+    return render_template('checkout.html', product=product, key_id=RAZORPAY_KEY_ID, site_name=get_setting("site_name"))
 
-@app.route('/remove-from-cart/<int:pid>')
-def remove_from_cart(pid):
-    cart = session.get('cart', [])
-    if pid in cart:
-        cart.remove(pid)
-    session['cart'] = cart
-    return redirect(url_for('cart'))
-
-# --- CHECKOUT LOGIC ---
-@app.route('/checkout')
-def checkout():
-    cart_ids = session.get('cart', [])
-    if not cart_ids:
-        return redirect(url_for('cart'))
-    con = db()
-    placeholders = ','.join('?' for _ in cart_ids)
-    products = con.execute(f"SELECT * FROM products WHERE id IN ({placeholders})", cart_ids).fetchall()
-    total = sum(p['price'] for p in products)
-    con.close()
-    return render_template('checkout.html', products=products, total=total, key_id=RAZORPAY_KEY_ID, site_name=get_setting("site_name"))
-
+# Order Process & Payment
 @app.route('/process-order', methods=['POST'])
 def process_order():
     data = request.get_json()
+    pid = data.get('product_id')
     name = data.get('name')
     phone = data.get('phone')
     address = data.get('address')
     
-    cart_ids = session.get('cart', [])
-    if not cart_ids: return jsonify({"error": "Cart is empty"}), 400
-    
     con = db()
-    placeholders = ','.join('?' for _ in cart_ids)
-    products = con.execute(f"SELECT * FROM products WHERE id IN ({placeholders})", cart_ids).fetchall()
-    total = sum(p['price'] for p in products)
+    product = con.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone()
     con.close()
+    if not product: return jsonify({"error": "Product not found"}), 400
     
     try:
         order = client.order.create({
-            "amount": int(total * 100), "currency": "INR", "receipt": f"order_{int(datetime.now().timestamp())}",
+            "amount": int(product["price"] * 100), "currency": "INR", "receipt": f"order_{pid}",
+            "notes": {"product_name": product["name"], "phone": phone}
         })
         
-        # Save Order
-        product_names = ", ".join([f"{p['name']} (₹{p['price']})" for p in products])
         con = db()
         con.execute("INSERT INTO orders(order_id, customer_name, customer_phone, customer_address, product_details, amount, status, created_at) VALUES(?,?,?,?,?,?,?,?)",
-                    (order['id'], name, phone, address, product_names, total, 'pending', datetime.now().isoformat()))
+                    (order['id'], name, phone, address, product['name'], product['price'], 'pending', datetime.now().isoformat()))
         con.commit()
         con.close()
         
-        # Clear Cart
-        session['cart'] = []
-        
-        return jsonify({"order_id": order["id"], "amount": total})
+        return jsonify({"order_id": order["id"], "amount": product["price"], "name": product["name"]})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
