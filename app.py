@@ -432,17 +432,20 @@ def cart():
                 
     return render_template('cart.html', items=items, total=total, total_items=total_items, site_name=get_setting("site_name"))
 
-@app.route('/add-to-cart/<int:pid>', methods=['POST', 'GET'])
+# =========================================================
+# 🛒 CART ROUTE (FIXED)
+# =========================================================
+@app.route('/add-to-cart/<int:pid>', methods=['GET', 'POST'])
 def add_to_cart(pid):
-    # Validate Product Exists
+    # Check if product exists
     con = get_db()
     if con:
         product = con.execute("SELECT id FROM products WHERE id=? AND enabled=1", (pid,)).fetchone()
         close_db(con)
         if not product:
-            flash("Product not available.", "danger")
+            flash("Product not found.", "danger")
             return redirect(url_for('home'))
-            
+    
     cart = session.get('cart', {})
     pid_str = str(pid)
     cart[pid_str] = cart.get(pid_str, 0) + 1
@@ -450,7 +453,6 @@ def add_to_cart(pid):
     
     flash("Item added to cart successfully!", "success")
     return redirect(request.referrer or url_for('cart'))
-
 @app.route('/update-cart', methods=['POST'])
 def update_cart():
     data = request.get_json()
