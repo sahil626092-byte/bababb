@@ -1,77 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Track Order - {{ site_name }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-800">
-    <div class="max-w-3xl mx-auto py-10 px-4">
-        <h1 class="text-3xl font-bold text-center mb-8">Track Your Order</h1>
-        
-        <!-- Search Form -->
-        <div class="bg-white p-6 rounded-xl shadow border border-slate-200 mb-8">
-            <form method="POST" class="flex gap-3">
-                <input type="tel" name="phone" value="{{ phone }}" required maxlength="10" placeholder="Enter 10-digit phone number" class="flex-grow border p-3 rounded-lg focus:ring-2 focus:ring-indigo-500">
-                <button type="submit" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-indigo-700">Track</button>
-            </form>
-        </div>
+{% extends "base.html" %}
+{% block title %}Track Order - {{ site_name }}{% endblock %}
 
-        <!-- Results -->
-        {% if orders is not none %}
-            {% if orders %}
-                <div class="space-y-6">
-                    {% for order in orders %}
-                    <div class="bg-white rounded-xl shadow border border-slate-200 overflow-hidden">
-                        <div class="bg-slate-100 p-4 border-b flex justify-between items-center">
-                            <div>
-                                <p class="text-xs text-slate-500">Order ID</p>
-                                <p class="font-bold">{{ order.order_id }}</p>
-                            </div>
-                            <span class="px-3 py-1 rounded-full text-xs font-bold 
-                                {% if order.status == 'Pending' %}bg-yellow-100 text-yellow-700
-                                {% elif order.status == 'Shipped' %}bg-blue-100 text-blue-700
-                                {% elif order.status == 'Delivered' %}bg-green-100 text-green-700
-                                {% else %}bg-slate-200 text-slate-700{% endif %}">
-                                {{ order.status }}
-                            </span>
-                        </div>
-                        <div class="p-5">
-                            <p class="text-sm mb-1"><span class="text-slate-500">Deliver to:</span> {{ order.customer_address }}</p>
-                            <p class="text-sm mb-4"><span class="text-slate-500">Total Amount:</span> <strong class="text-indigo-600">₹{{ order.total_amount }}</strong></p>
-                            
-                            <!-- Progress Timeline -->
-                            <div class="flex justify-between mt-6 relative">
-                                <div class="absolute top-1/2 left-0 w-full h-1 bg-slate-200 -z-0"></div>
-                                
-                                <div class="z-10 flex flex-col items-center">
-                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs bg-green-500">✓</div>
-                                    <span class="text-[10px] font-bold mt-1">Placed</span>
-                                </div>
-                                <div class="z-10 flex flex-col items-center">
-                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs {% if order.status in ['Pending', 'Shipped', 'Delivered'] %}bg-green-500{% else %}bg-slate-300{% endif %}">2</div>
-                                    <span class="text-[10px] font-bold mt-1">Processing</span>
-                                </div>
-                                <div class="z-10 flex flex-col items-center">
-                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs {% if order.status in ['Shipped', 'Delivered'] %}bg-green-500{% else %}bg-slate-300{% endif %}">3</div>
-                                    <span class="text-[10px] font-bold mt-1">Shipped</span>
-                                </div>
-                                <div class="z-10 flex flex-col items-center">
-                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs {% if order.status == 'Delivered' %}bg-green-500{% else %}bg-slate-300{% endif %}">4</div>
-                                    <span class="text-[10px] font-bold mt-1">Delivered</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="text-center bg-white p-10 rounded-xl border border-slate-200">
-                    <p class="text-4xl mb-3">📦</p>
-                    <p class="text-slate-500">No orders found for this phone number.</p>
-                </div>
-            {% endif %}
-        {% endif %}
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-10">
+    <h1 class="text-3xl font-bold text-center mb-8">Track Your Order</h1>
+    
+    <div class="bg-white p-6 rounded-xl shadow border mb-8">
+        <form method="POST" class="flex gap-3">
+            <input type="tel" name="phone" required maxlength="10" placeholder="Enter 10-digit phone number" class="flex-grow border p-3 rounded-lg">
+            <button type="submit" class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-bold">Track</button>
+        </form>
     </div>
-</body>
-</html>
+
+    {% if orders is not none %}
+        {% for order in orders %}
+        <div class="bg-white rounded-xl shadow border mb-4">
+            <div class="bg-slate-50 p-4 border-b flex justify-between">
+                <span class="font-bold">{{ order.order_id }}</span>
+                <span class="text-indigo-600 font-bold">{{ order.status }}</span>
+            </div>
+            <div class="p-4">
+                <p class="text-sm text-slate-600">Total: ₹{{ order.total_amount }}</p>
+                <p class="text-sm text-slate-600">Deliver to: {{ order.customer_address }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}
