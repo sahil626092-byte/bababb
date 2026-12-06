@@ -301,8 +301,6 @@ def logout():
 def home():
     query = request.args.get('q', '').strip()
     category = request.args.get('category', '')
-    min_price = request.args.get('min_price', '')
-    max_price = request.args.get('max_price', '')
     
     con = get_db()
     products = []
@@ -310,57 +308,35 @@ def home():
     
     if con:
         try:
-            # Fetch Categories for Filter Dropdown
+            # Fetch Categories
             categories = con.execute("SELECT DISTINCT category FROM products WHERE enabled=1").fetchall()
             
             # Base Query
             sql = "SELECT * FROM products WHERE enabled=1"
             params = []
             
-            # Apply Search
             if query:
                 sql += " AND (name LIKE ? OR description LIKE ?)"
                 params.extend([f'%{query}%', f'%{query}%'])
-                
-            # Apply Category Filter
             if category:
                 sql += " AND category = ?"
                 params.append(category)
                 
-            # Apply Price Filter
-            if min_price:
-                sql += " AND price >= ?"
-                params.append(float(min_price))
-            if max_price:
-                sql += " AND price <= ?"
-                params.append(float(max_price))
-                
-            # Sort by Newest
             sql += " ORDER BY id DESC"
-            
             products = con.execute(sql, params).fetchall()
+            
+            # DEBUG: Check if products are actually there
+            print(f"DEBUG: Loaded {len(products)} products from DB")
+            
         except Exception as e:
-            print(f"Product Fetch Error: {e}")
+            print(f"❌ HOME PAGE ERROR: {e}")
             flash("Could not load products.", "danger")
         finally:
             close_db(con)
 
-    content = {k: get_setting(k) for k in [
-        "site_name", "hero_badge", "hero_title", "hero_title_highlight", 
-        "hero_desc", "hero_btn", "hero_image", "products_title", 
-        "products_subtitle", "footer_text", "contact_email", 
-        "contact_phone", "contact_address"
-    ]}
+    content = {k: get_setting(k) for k in ["site_name", "hero_badge", "hero_title", "hero_title_highlight", "hero_desc", "hero_btn", "hero_image", "products_title", "products_subtitle", "footer_text", "contact_email", "contact_phone", "contact_address"]}
     
-    return render_template(
-        'index.html', 
-        products=products, 
-        categories=categories,
-        content=content, 
-        key_id=RAZORPAY_KEY_ID, 
-        query=query,
-        selected_category=category
-    )
+    return render_template('index.html', products=products, categories=categories, content=content, key_id=RAZORPAY_KEY_ID, query=query, selected_category=category)
 
 @app.route('/product/<int:pid>')
 def product_detail(pid):
